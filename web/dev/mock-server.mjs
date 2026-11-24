@@ -31,7 +31,8 @@ import { cleanFileName, contentDisposition, downloadName, extensionOf } from "..
 // 3단계 설정·정책 검사도 실제 서버와 같은 함수를 쓴다.
 import {
   applyPolicyPatch, applyPrefsPatch, blockedBy, blockedExtensionsDotted, cleanKeyword, emptyPolicy, KEYWORD_ERRORS, KEYWORD_MAX,
-  POLICY_BLOCKED_ERROR, presentPolicy, presentPrefs,
+  POLICY_BLOCKED_ERROR, presentPolicy, presentPrefs, LOGIN_ID, LOGIN_ID_ERROR, PASSWORD_ERROR, loginEmail, validNewPassword,
+  LOGIN_EMPTY_ERROR, LOGIN_FORMAT_ERROR, LOGIN_FAILED_ERROR,
 } from "../lib/settings.mjs";
 import { AVATAR_ERRORS, AVATAR_MAX_BYTES, imageType, singleFilePart } from "../lib/avatar.mjs";
 
@@ -335,7 +336,8 @@ let nextScheduledId = 1;
 const AUTO_LOCK_MINUTES = Number.isInteger(Number(process.env.MOCK_AUTO_LOCK)) && Number(process.env.MOCK_AUTO_LOCK) >= 0 ? Number(process.env.MOCK_AUTO_LOCK) : 30;
 const WATERMARK = process.env.MOCK_WATERMARK !== "0";
 // 실제 서버의 LOGIN_DOMAIN과 같다(비우면 null).
-const LOGIN_DOMAIN = (process.env.LOGIN_DOMAIN || "").trim().toLowerCase() || null;
+// 기본 localhost.localdomain(테스트 조직과 같음). LOGIN_DOMAIN= 처럼 비워 띄우면 null(도메인 없음).
+const LOGIN_DOMAIN = (process.env.LOGIN_DOMAIN ?? "localhost.localdomain").trim().toLowerCase() || null;
 const UNLOCK_PASSWORD = "test";
 const UNLOCK_TRIES = 5;
 let unlockFails = 0;
@@ -696,10 +698,22 @@ http.createServer(async (req, res) => {
     // watermark·autoLockMinutes는 2-C(C3·C4).
     if (p === "/api/session" || p === "/api/login") {
       if (p === "/api/login") {
+        // 실제 서버와 같은 형식 검사: @ 없는 아이디는 LOGIN_DOMAIN을 붙인다(소문자).
+        // 목업은 비밀번호를 보지 않는다. 비밀번호 "wrong"이면 틀린 것처럼 401(감사 로그 login_fail, target은 전체 ID).
+        const b = method === "POST" ? await body(req) : {};
+        const loginId = loginEmail(b.email, LOGIN_DOMAIN);
+        if (!loginId || typeof b.password !== "string" || !b.password || b.password.length > 200) {
+          return json(res, 400, { error: LOGIN_EMPTY_ERROR });
+        }
+        if (!loginId.includes("@")) return json(res, 400, { error: LOGIN_FORMAT_ERROR });
+        if (b.password === "wrong") {
+          audit("login_fail", loginId.slice(0, 100), false);
+          return json(res, 401, { error: LOGIN_FAILED_ERROR });
+        }
         unlockFails = 0;
         signedIn = true;
         locked = false;
-        audit("login", me.email);
+        audit("login", ""); // 실제 서버와 같이 성공 target은 비운다(브라우저 관리자 로그인만 "browser_admin")
       }
       const mine = staff.get(me.userId);
       return json(res, 200, {
@@ -714,7 +728,8 @@ http.createServer(async (req, res) => {
       const b = await body(req);
       const oldPassword = typeof b.oldPassword === "string" ? b.oldPassword : "";
       const newPassword = typeof b.newPassword === "string" ? b.newPassword : "";
-      if (!oldPassword || newPassword.length < 8 || newPassword.length > 100) return json(res, 400, { error: "현재 비밀번호와 8자 이상의 새 비밀번호를 입력하세요." });
+      if (!oldPassword || !newPassword) return json(res, 400, { error: "현재 비밀번호와 새 비밀번호를 입력하세요." });
+      if (!validNewPassword(newPassword)) return json(res, 400, { error: PASSWORD_ERROR });
       if (oldPassword === newPassword) return json(res, 400, { error: "새 비밀번호는 지금과 달라야 합니다." });
       if (oldPassword !== UNLOCK_PASSWORD) {
         audit("password_change", "", false);
@@ -1566,11 +1581,15 @@ http.createServer(async (req, res) => {
       if (p === "/api/admin/users" && method === "POST") {
         const b = await body(req);
         const fullName = typeof b.fullName === "string" ? b.fullName.trim() : "";
-        const loginId = typeof b.loginId === "string" ? b.loginId.trim() : "";
-        if (!fullName || !/^[^\s@]+@[^\s@]+$/.test(loginId) || typeof b.password !== "string" || b.password.length < 8) {
-          audit("admin_user_create", loginId, false);
-          return json(res, 400, { error: "이름, 로그인 ID(사번@도메인), 8자 이상 비밀번호를 입력하세요." });
-        }
+        // 실제 서버와 같은 규칙: @ 없는 아이디는 LOGIN_DOMAIN을 붙이고, @ 앞부분은 영문·숫자 6~30자, 비밀번호는 특수문자 포함 8자 이상.
+        const loginId = loginEmail(typeof b.loginId === "string" ? b.loginId : "", LOGIN_DOMAIN);
+        const fail = (error) => {
+          audit("admin_user_create", "", false); // 실제 서버와 같이 실패 target은 비운다
+          return json(res, 400, { error });
+        };
+        if (!fullName || !/^[^\s@]+@[^\s@]+$/.test(loginId) || typeof b.password !== "string" || !b.password) return fail("이름, 아이디, 비밀번호를 입력하세요.");
+        if (!LOGIN_ID.test(loginId.split("@")[0])) return fail(LOGIN_ID_ERROR);
+        if (!validNewPassword(b.password)) return fail(PASSWORD_ERROR);
         const userId = nextUserId++;
         people.push({ userId, fullName, role: "member", title: [b.position, b.department].filter(Boolean).join(" · "), avatarUrl: "" });
         staff.set(userId, { department: String(b.department || ""), position: String(b.position || ""), role: "member", active: true, mustChangePassword: true });

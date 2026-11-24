@@ -29,6 +29,7 @@ Zulip 사진 주소(`/user_avatars/…`)는 로그인 없이 열리고, Zulip �
 | `backup.sh` / `backup.ps1` | ②·① / 개발 PC | Zulip 공식 백업 + 쪽지 인덱스 사본(`backup.sh`는 2·3단계 `web/data` 파일도) |
 | `restore.md` | | 백업·복원 절차(Windows, 리눅스) |
 | `make-offline-bundle.sh` | 반입 준비 PC | 소스 + 이미지 5개 `docker save` + (`--with-rocky9`) RPM·Node.js + SHA256SUMS |
+| `test-server.md` | 테스트 1대 | 서버 1대·IP 운영(`https://107.10.100.19/`, Zulip 관리 8443) 따라 하기: 반입, LVM, Docker·Zulip, IP SAN 인증서, 웹 서버, 방화벽, 직원 PC, 백업 |
 | `compose/compose.app.yaml`, `compose/compose.db.yaml` | 3계층 | 보안성 검토에서 DB 서버 분리를 요구할 때. DB 44703·TLS(`verify-full`)를 똑같이 맞춰 둠 |
 
 개발용 올인원 `compose.yaml`(저장소 루트)은 그대로다(5432, TLS 없음, 메일·외부 접속 설정 없음). 값이 없으면 `localhost.localdomain:9991`, 9991.
@@ -279,8 +280,9 @@ Zulip 관리자(또는 소유자) 역할과 별도로 `can_create_users` 권한�
 "${C[@]}" "${M[@]}" reset_authentication_attempt_count -u <로그인ID>
 ```
 
-- Zulip은 **로그인 때 입력한 문자열 그대로**를 기준으로 횟수를 센다(12.3 `zproject/backends.py` `RateLimitedAuthenticationByUsername`, 대소문자 구분. 상상톡 서버는 앞뒤 공백만 지운다).
-  직원이 대문자를 섞어 입력했으면 그대로 넣는다. 풀리지 않으면 직원이 실제로 입력한 형태를 확인한다.
+- Zulip은 **로그인 때 받은 문자열 그대로**를 기준으로 횟수를 센다(12.3 `zproject/backends.py` `RateLimitedAuthenticationByUsername`, 대소문자 구분).
+  상상톡 서버는 직원이 입력한 아이디에 `@<LOGIN_DOMAIN>`을 붙이고(이미 `@`가 있으면 그대로) **전체를 소문자로 바꿔** Zulip에 보낸다.
+  그래서 `<로그인ID>`에는 `아이디@도메인`을 소문자로 넣는다(예: `hong01@sangsangtalk.test`). 감사 로그 `login_fail`의 대상 값도 같은 형태다.
   잠금 화면에서 틀린 경우는 직원이 입력한 문자열이 아니라 Zulip에 저장된 로그인 ID(이메일 형식, 보통 소문자)로 세어진다(추정). 두 형태를 모두 풀어 본다.
 
 **3-3. 계정 도용 대응.** Zulip은 비밀번호를 바꿔도 API 키를 유지하고, 상상톡 세션은 API 키로 일한다. 그래서 세 가지를 함께 한다(공격자가 사이에 다시 로그인하지 못하게 이 순서로):

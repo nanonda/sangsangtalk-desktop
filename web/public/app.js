@@ -138,6 +138,18 @@ let groupsReloadTimer = 0;
 
 const $ = (selector) => document.querySelector(selector);
 
+/* 로그인 아이디: 화면에는 @ 앞부분만 보인다(서버 계정은 아이디@도메인). */
+function loginIdOf(email) {
+  return String(email || "").split("@")[0];
+}
+
+/* 비밀번호 규칙(계약 "추가: 로그인 규칙", 리뷰 후 PM 결정): 8~100자(코드포인트), ASCII 문장부호 1개 이상(한글은 특수문자 아님). */
+const PASSWORD_RULE_TEXT = "비밀번호는 8자 이상이고 특수문자를 하나 이상 넣어야 합니다.";
+function passwordOk(password) {
+  const length = Array.from(password).length;
+  return length >= 8 && length <= 100 && /[!-\/:-@\[-`{-~]/.test(password);
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -192,7 +204,7 @@ function renderMyPresence() {
   const manual = state.me ? manualStatus(state.me.userId) : null;
   const def = STATUS_CODES.find((item) => item.code === manual?.code);
   if (me && state.me) {
-    me.title = [state.me.fullName || state.me.email, label, def?.label, manual?.text].filter(Boolean).join(" · ");
+    me.title = [state.me.fullName || loginIdOf(state.me.email), label, def?.label, manual?.text].filter(Boolean).join(" · ");
     me.setAttribute("aria-label", `내 상태 바꾸기, ${me.title}`);
   }
   const text = $("#me-label");
@@ -2654,7 +2666,7 @@ async function showChat() {
   state.selectedNotePeer = null;
   state.noteStatus = "";
   state.view = "";
-  $("#me-name").textContent = state.me.fullName || state.me.email;
+  $("#me-name").textContent = state.me.fullName || loginIdOf(state.me.email);
   renderMyAvatar();
   setLive("연결하는 중…", false);
   $("#send-error").textContent = "";
@@ -4985,7 +4997,7 @@ function renderStatusPop() {
   if (!draft) return;
   const me = state.me;
   const self = personById(me.userId);
-  $("#sp-name").textContent = me.fullName || me.email || "";
+  $("#sp-name").textContent = me.fullName || loginIdOf(me.email);
   $("#sp-title").textContent = mySubtitle() || (self ? personTitle(self) : "");
   $("#sp-admin").hidden = !me.isAdmin;
   const auto = state.liveError ? "offline" : state.myStatus;
@@ -5269,12 +5281,15 @@ function renderSettings() {
   $("#set-pane-title").textContent = SETTINGS_TITLES[settingsTab];
   // 내 정보
   const me = state.me;
-  $("#set-name").textContent = me.fullName || me.email || "";
+  $("#set-name").textContent = me.fullName || loginIdOf(me.email);
   $("#set-org").textContent = mySubtitle() || "";
   $("#set-kv-name").textContent = me.fullName || "-";
   $("#set-kv-dept").textContent = me.department || "-";
   $("#set-kv-pos").textContent = me.position || "-";
-  $("#set-kv-id").textContent = me.email || "-";
+  // 로그인할 때 쓰는 아이디: 기본 도메인(loginDomain)과 다르면(또는 기본 도메인이 없으면) 전체 주소를 보인다.
+  const myDomain = String(me.email || "").split("@")[1] || "";
+  const sameDomain = Boolean(me.loginDomain) && myDomain.toLowerCase() === String(me.loginDomain).toLowerCase();
+  $("#set-kv-id").textContent = (sameDomain || !myDomain ? loginIdOf(me.email) : me.email) || "-";
   renderMyAvatar();
   // 알림
   const prefs = state.prefs;
@@ -6060,7 +6075,7 @@ $("#set-pw-form").addEventListener("submit", async (event) => {
   const oldPassword = $("#set-pw-old").value;
   const newPassword = $("#set-pw-new").value;
   if (!oldPassword) return setPwError("현재 비밀번호를 입력하세요.", "#set-pw-old");
-  if (newPassword.length < 8) return setPwError("새 비밀번호는 8자 이상이어야 합니다.", "#set-pw-new");
+  if (!passwordOk(newPassword)) return setPwError(PASSWORD_RULE_TEXT, "#set-pw-new");
   if (newPassword === oldPassword) return setPwError("새 비밀번호는 지금과 달라야 합니다.", "#set-pw-new");
   if ($("#set-pw-confirm").value !== newPassword) return setPwError("새 비밀번호와 같지 않습니다.", "#set-pw-confirm");
   const button = $("#set-pw-submit");
@@ -7880,7 +7895,7 @@ document.addEventListener("click", (event) => {
 
 /* ───────── 2-C: 워터마크·자동 잠금·투표·할 일 ───────── */
 
-/* ── C3 워터마크: "이름 · 로그인 ID 앞 7자 · 날짜"를 대화 기록 뒤에 옅게 반복 ── */
+/* ── C3 워터마크: "이름 · 아이디 앞 7자 · 날짜"를 대화 기록 뒤에 옅게 반복 ── */
 
 let watermarkText = "";
 
@@ -7898,7 +7913,7 @@ function renderWatermark() {
   if (!on) return;
   layer.style.top = `${log.offsetTop}px`;
   layer.style.height = `${log.offsetHeight}px`;
-  const loginId = String(state.me.email || "").split("@")[0].slice(0, 7);
+  const loginId = loginIdOf(state.me.email).slice(0, 7);
   const text = [state.me.fullName || "", loginId, todayText()].filter(Boolean).join(" · ");
   if (text === watermarkText && layer.childElementCount) return;
   watermarkText = text;
@@ -7989,7 +8004,7 @@ function lockScreen({ fromServer = false, reason = "other" } = {}) {
     ? `${minutes}분 동안 사용하지 않아 화면을 잠갔습니다.\n비밀번호를 입력하면 이어서 쓸 수 있어요.`
     : "화면이 잠겼습니다.\n비밀번호를 입력해 잠금을 푸세요.";
   const self = personById(state.me.userId);
-  $("#lock-name").textContent = state.me.fullName || state.me.email || "";
+  $("#lock-name").textContent = state.me.fullName || loginIdOf(state.me.email);
   $("#lock-sub").textContent = mySubtitle() || (self ? personTitle(self) : "");
   $("#lock-password").value = "";
   $("#lock-password").classList.remove("bad");
@@ -8202,7 +8217,7 @@ $("#pw-form").addEventListener("submit", async (event) => {
   const oldPassword = $("#pw-old").value;
   const newPassword = $("#pw-new").value;
   if (!oldPassword) return badField("#pw-old", "현재 비밀번호를 입력하세요.");
-  if (newPassword.length < 8) return badField("#pw-new", "새 비밀번호는 8자 이상이어야 합니다.");
+  if (!passwordOk(newPassword)) return badField("#pw-new", PASSWORD_RULE_TEXT);
   if (newPassword === oldPassword) return badField("#pw-new", "새 비밀번호는 지금과 달라야 합니다.");
   if ($("#pw-confirm").value !== newPassword) return badField("#pw-confirm", "새 비밀번호 확인이 맞지 않습니다.");
   const button = $("#pw-submit");
@@ -8542,7 +8557,7 @@ $("#login-form").addEventListener("submit", async (event) => {
   const email = $("#email").value.trim();
   const password = $("#password").value;
   if (!email || !password) {
-    setLoginError("이메일과 비밀번호를 입력하세요.");
+    setLoginError("아이디와 비밀번호를 입력하세요.");
     return;
   }
   state.authBusy = true;

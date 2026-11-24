@@ -4,6 +4,15 @@
 // Pure apart from reading ZULIP_CA_FILE, so it can be checked without starting the server.
 import { readFileSync } from "node:fs";
 import { X509Certificate } from "node:crypto";
+import { isIP } from "node:net";
+
+// https.request options naming the Zulip host. For an IP address (e.g. https://107.10.100.19:8443) no
+// servername is sent: SNI may not carry an IP (Node warns, DEP0123), and the certificate is still checked
+// against the IP (its IP SAN). IPv6 hosts lose URL brackets ("[::1]" -> "::1").
+export function zulipHostOptions(url) {
+  const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
+  return { hostname: host, port: url.port || 443, ...(isIP(host) ? {} : { servername: host }) };
+}
 
 export const DEV_ZULIP_HOST = "localhost.localdomain";
 

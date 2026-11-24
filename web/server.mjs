@@ -7,7 +7,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createNoteStore } from "./lib/note-store.mjs";
 import { attachmentLines, extensionOf, attachmentUrl, canonicalUploadPath, cleanFileName, guessType, isBlockedName } from "./lib/files.mjs";
 import { createZulipFiles } from "./lib/zulip-files.mjs";
-import { ConfigError, loadConfig } from "./lib/runtime-config.mjs";
+import { ConfigError, loadConfig, zulipHostOptions } from "./lib/runtime-config.mjs";
 import { createSessionStore } from "./lib/session-store.mjs";
 import {
   RECALLED_TEXT, URGENT_LINE, applyMentions, excerptOf, messageFields, neutralizeSyntax, replyPrefix, splitRaw, widgetContent, widgetFields,
@@ -18,7 +18,8 @@ import { ACTIVITY_ID, createActivityStore } from "./lib/activity-store.mjs";
 import { AVATAR_ERRORS, AVATAR_MAX_BYTES, imageType, multipartBody, singleFilePart } from "./lib/avatar.mjs";
 import {
   KEYWORD_ERRORS, KEYWORD_MAX, POLICY_BLOCKED_ERROR, applyPolicyPatch, applyPrefsPatch, blockedBy, blockedExtensionsDotted, cleanKeyword,
-  presentPolicy, presentPrefs,
+  presentPolicy, presentPrefs, LOGIN_ID, LOGIN_ID_ERROR, PASSWORD_ERROR, loginEmail, validNewPassword,
+  LOGIN_EMPTY_ERROR, LOGIN_FORMAT_ERROR, LOGIN_FAILED_ERROR,
 } from "./lib/settings.mjs";
 
 // The browser talks only to this process; Zulip API calls are proxied here (Zulip does not
@@ -163,9 +164,7 @@ function zulip(method, apiPath, { auth, form, raw, timeoutMs = 20000, signal } =
       fn(value);
     };
     const request = https.request({
-      hostname: zulipUrl.hostname,
-      port: zulipUrl.port || 443,
-      servername: zulipUrl.hostname,
+      ...zulipHostOptions(zulipUrl), // no SNI for an IP address
       method,
       path: apiPath,
       headers,
@@ -224,9 +223,7 @@ function zulipBinary(method, apiPath, { timeoutMs = 20000, redirects = 1 } = {})
       fn(value);
     };
     const request = https.request({
-      hostname: zulipUrl.hostname,
-      port: zulipUrl.port || 443,
-      servername: zulipUrl.hostname,
+      ...zulipHostOptions(zulipUrl), // no SNI for an IP address
       method,
       path: apiPath,
       headers: { accept: "image/*,*/*", "user-agent": "SangsangTalk/0.1" },
@@ -678,10 +675,15 @@ async function findPeer(session) {
 // administrators / owners may sign in (C1: the admin screen is used from a browser).
 async function handleLogin(request, response, { appOnly = false } = {}) {
   const body = await readJson(request);
-  const email = String(body.email || "").trim();
+  // An ID without "@" gets "@<LOGIN_DOMAIN>" (when set); the full form is used for Zulip and the audit log alike.
+  const email = loginEmail(body.email, config.loginDomain);
   const password = String(body.password || "");
-  if (!email.includes("@") || !password || password.length > 200) {
-    sendJson(response, 400, { error: "이메일과 비밀번호를 입력하세요." });
+  if (!email || !password || password.length > 200) {
+    sendJson(response, 400, { error: LOGIN_EMPTY_ERROR });
+    return;
+  }
+  if (!email.includes("@")) {
+    sendJson(response, 400, { error: LOGIN_FORMAT_ERROR });
     return;
   }
   const result = await zulip("POST", "/api/v1/fetch_api_key", {
@@ -689,7 +691,7 @@ async function handleLogin(request, response, { appOnly = false } = {}) {
   });
   if (result.json?.result !== "success" || !result.json.api_key) {
     audit(request, null, "login_fail", email.slice(0, 100), false);
-    sendJson(response, 401, { error: "이메일 또는 비밀번호가 올바르지 않습니다." });
+    sendJson(response, 401, { error: LOGIN_FAILED_ERROR });
     return;
   }
   const session = {
@@ -741,9 +743,8 @@ async function changeMyPassword(request, session) {
   const body = await readJson(request);
   const oldPassword = typeof body.oldPassword === "string" ? body.oldPassword : "";
   const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
-  if (!oldPassword || newPassword.length < 8 || newPassword.length > 100) {
-    throw httpError(400, "현재 비밀번호와 8자 이상의 새 비밀번호를 입력하세요.", "password");
-  }
+  if (!oldPassword || !newPassword) throw httpError(400, "현재 비밀번호와 새 비밀번호를 입력하세요.", "password");
+  if (!validNewPassword(newPassword)) throw httpError(400, PASSWORD_ERROR, "password");
   if (oldPassword === newPassword) throw httpError(400, "새 비밀번호는 지금과 달라야 합니다.", "password");
   let result;
   try {
@@ -2958,11 +2959,14 @@ async function setProfile(session, userId, fieldIds, { department, position }) {
 
 async function adminCreateUser(session, body) {
   const fullName = typeof body.fullName === "string" ? body.fullName.replace(/\s+/g, " ").trim().slice(0, 100) : "";
-  const loginId = typeof body.loginId === "string" ? body.loginId.trim() : "";
+  // An ID without "@" gets "@<LOGIN_DOMAIN>" like the login form. The part before "@" follows the ID rule.
+  const loginId = loginEmail(typeof body.loginId === "string" ? body.loginId : "", config.loginDomain);
   const password = typeof body.password === "string" ? body.password : "";
-  if (!fullName || !/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(loginId) || password.length < 8 || password.length > 100) {
-    throw httpError(400, "이름, 로그인 ID(사번@도메인), 8자 이상 비밀번호를 입력하세요.", "create");
+  if (!fullName || !/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(loginId) || !password) {
+    throw httpError(400, "이름, 아이디, 비밀번호를 입력하세요.", "create");
   }
+  if (!LOGIN_ID.test(loginId.split("@")[0])) throw httpError(400, LOGIN_ID_ERROR, "create");
+  if (!validNewPassword(password)) throw httpError(400, PASSWORD_ERROR, "create");
   const result = await zulip("POST", "/api/v1/users", { auth: basic(session), form: { email: loginId, password, full_name: fullName } });
   if (result.json?.result !== "success" || !Number.isInteger(result.json.user_id)) {
     const message = String(result.json?.msg || "");

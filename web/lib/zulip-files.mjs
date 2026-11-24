@@ -4,6 +4,7 @@
 // server's MAX_FILE_UPLOAD_SIZE. The request body is piped chunk by chunk and
 // never buffered whole.
 import https from "node:https";
+import { zulipHostOptions } from "./runtime-config.mjs";
 import { INLINE_IMAGE_TYPES, contentDisposition, downloadName } from "./files.mjs";
 
 const RATE_LIMITED = "요청이 너무 많습니다. 잠시 후 다시 시도하세요.";
@@ -17,9 +18,7 @@ function failure(status, publicMessage, name) {
 export function createZulipFiles(zulipUrl, tls = { rejectUnauthorized: true }) {
   function request(method, apiPath, headers, { timeoutMs = 30000 } = {}) {
     return https.request({
-      hostname: zulipUrl.hostname,
-      port: zulipUrl.port || 443,
-      servername: zulipUrl.hostname,
+      ...zulipHostOptions(zulipUrl), // no SNI for an IP address
       method,
       path: apiPath,
       headers: { "user-agent": "SangsangTalk/0.1", ...headers },

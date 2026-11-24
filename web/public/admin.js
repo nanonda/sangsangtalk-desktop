@@ -431,6 +431,8 @@ function renderUsers() {
     if (user.userId === state.me.userId) name.append(el("span", "pill member", "나"));
     const id = el("code", "", localId(user.loginId));
     id.title = user.loginId;
+    const userDomain = domainOf(user.loginId);
+    if (userDomain && userDomain !== loginDomain()) id.append(el("span", "dom", `@${userDomain}`));
     const role = el("span", `pill ${user.role || "member"}`, ROLE_LABEL[user.role] || "일반");
     const status = el("span");
     status.append(el("span", user.active ? "pill on" : "pill off", user.active ? "재직" : user.deactivatedAt ? `퇴직 · ${shortDate(user.deactivatedAt)}` : "퇴직"));
@@ -550,16 +552,18 @@ $("#user-form").addEventListener("submit", async (event) => {
     const id = $("#f-id").value.trim();
     const password = $("#f-pw").value;
     if (!loginDomain()) {
-      error.textContent = "로그인 ID 도메인을 알 수 없습니다. 서버의 LOGIN_DOMAIN 설정을 확인하세요.";
+      error.textContent = "아이디 도메인을 알 수 없습니다. 서버의 LOGIN_DOMAIN 설정을 확인하세요.";
       return;
     }
-    if (!id || /[\s@]/.test(id)) {
-      error.textContent = "로그인 ID(사번)를 공백·@ 없이 입력하세요.";
+    if (!/^[A-Za-z0-9]{6,30}$/.test(id)) {
+      error.textContent = "아이디는 영문·숫자 6~30자로 정하세요.";
       $("#f-id").focus();
       return;
     }
-    if (password.length < 8) {
-      error.textContent = "첫 비밀번호는 8자 이상이어야 합니다.";
+    const pwLength = Array.from(password).length;
+    // 특수문자 = ASCII 문장부호(한글은 특수문자 아님, PM 결정)
+    if (pwLength < 8 || pwLength > 100 || !/[!-\/:-@\[-`{-~]/.test(password)) {
+      error.textContent = "비밀번호는 8자 이상이고 특수문자를 하나 이상 넣어야 합니다.";
       $("#f-pw").focus();
       return;
     }

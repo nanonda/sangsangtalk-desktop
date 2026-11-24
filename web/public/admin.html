@@ -60,7 +60,7 @@
         </div>
         <div class="panel">
           <div class="filters">
-            <label class="search"><svg class="i" aria-hidden="true"><use href="#a-search"/></svg><span class="sr-only">이름, 로그인 ID 검색</span><input type="search" id="user-q" placeholder="이름, 로그인 ID 검색" autocomplete="off"></label>
+            <label class="search"><svg class="i" aria-hidden="true"><use href="#a-search"/></svg><span class="sr-only">이름, 아이디 검색</span><input type="search" id="user-q" placeholder="이름, 아이디 검색" autocomplete="off"></label>
             <select id="user-dept" aria-label="부서"></select>
             <select id="user-state" aria-label="상태">
               <option value="active">재직 중</option>
@@ -71,7 +71,7 @@
           </div>
           <div class="tablewrap">
             <table>
-              <thead><tr><th scope="col">이름</th><th scope="col">로그인 ID</th><th scope="col">부서</th><th scope="col">직위</th><th scope="col">권한</th><th scope="col">상태</th><th scope="col" class="r">관리</th></tr></thead>
+              <thead><tr><th scope="col">이름</th><th scope="col">아이디</th><th scope="col">부서</th><th scope="col">직위</th><th scope="col">권한</th><th scope="col">상태</th><th scope="col" class="r">관리</th></tr></thead>
               <tbody id="user-rows"></tbody>
             </table>
           </div>
@@ -186,7 +186,7 @@
       <div class="bd">
         <div class="info" id="user-info"><svg class="i" aria-hidden="true"><use href="#a-info"/></svg><span>기간제·파견 등 조직도에 없는 직원을 직접 만듭니다. 정규직은 조직도 연계로 자동 등록됩니다.</span></div>
         <div class="field"><label for="f-name">이름</label><input id="f-name" maxlength="60" autocomplete="off"></div>
-        <div class="field" id="f-id-field"><label for="f-id">로그인 ID (사번)</label><div class="idrow"><input id="f-id" maxlength="40" autocomplete="off" aria-describedby="f-id-help"><span id="f-domain"></span></div><div class="help" id="f-id-help">직원은 사번만 입력해 로그인합니다. 도메인은 이관 때 정해집니다.</div></div>
+        <div class="field" id="f-id-field"><label for="f-id">아이디</label><div class="idrow"><input id="f-id" maxlength="40" autocomplete="off" aria-describedby="f-id-help"><span id="f-domain"></span></div><div class="help" id="f-id-help">영문·숫자 6~30자. 직원은 이 아이디와 비밀번호로 로그인합니다.</div></div>
         <div class="two">
           <div class="field"><label for="f-dept">부서</label><input id="f-dept" list="dept-options" maxlength="60" autocomplete="off"><datalist id="dept-options"></datalist></div>
           <div class="field"><label for="f-pos">직위</label><input id="f-pos" maxlength="60" autocomplete="off"></div>
@@ -196,7 +196,7 @@
           <div class="help" id="f-role-help"></div>
         </div>
         <div class="field" id="f-must-field"><label class="chk"><input type="checkbox" class="cb" id="f-must" aria-describedby="f-must-help">다음 로그인 때 비밀번호 바꾸기</label><div class="help" id="f-must-help">켜면 이 직원은 다음에 로그인할 때 새 비밀번호를 정해야 메신저를 쓸 수 있습니다.</div></div>
-        <div class="field" id="f-pw-field"><label for="f-pw">첫 비밀번호</label><input id="f-pw" type="password" autocomplete="new-password" aria-describedby="f-pw-help"><div class="help" id="f-pw-help">8자 이상. 직원에게 따로 전달하세요. 첫 로그인 때 새 비밀번호로 바꾸게 됩니다.</div></div>
+        <div class="field" id="f-pw-field"><label for="f-pw">첫 비밀번호</label><input id="f-pw" type="password" autocomplete="new-password" aria-describedby="f-pw-help"><div class="help" id="f-pw-help">8자 이상, 특수문자(!@#$ 등)를 하나 이상 넣으세요. 직원에게 따로 전달하세요. 첫 로그인 때 새 비밀번호로 바꾸게 됩니다.</div></div>
         <div class="sect" id="f-note">저장하면 부서 대화방에도 자동으로 들어갑니다(다음 동기화 때).</div>
         <p class="alert" id="user-error" role="alert"></p>
       </div>

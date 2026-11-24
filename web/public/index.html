@@ -66,9 +66,9 @@
         </div>
       </div>
       <h1>로그인</h1>
-      <p class="lede">이메일과 비밀번호로 들어옵니다.</p>
-      <label for="email">이메일</label>
-      <input id="email" name="email" type="email" autocomplete="username" inputmode="email" required placeholder="name@localhost.localdomain">
+      <p class="lede">아이디와 비밀번호로 들어옵니다.</p>
+      <label for="email">아이디</label>
+      <input id="email" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" required>
       <label for="password">비밀번호</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
       <p id="login-error" class="alert" role="alert"></p>
@@ -471,7 +471,7 @@
       <h2 id="pw-title"></h2>
       <p class="why" id="pw-why"></p>
       <div class="field"><label for="pw-old">현재 비밀번호</label><input id="pw-old" type="password" autocomplete="current-password"></div>
-      <div class="field"><label for="pw-new">새 비밀번호</label><input id="pw-new" type="password" autocomplete="new-password" aria-describedby="pw-help"><div class="help" id="pw-help">8자 이상. 쉬운 비밀번호는 서버가 받지 않을 수 있습니다.</div></div>
+      <div class="field"><label for="pw-new">새 비밀번호</label><input id="pw-new" type="password" autocomplete="new-password" aria-describedby="pw-help"><div class="help" id="pw-help">8자 이상, 특수문자(!@#$ 등)를 하나 이상 넣으세요.</div></div>
       <div class="field"><label for="pw-confirm">새 비밀번호 확인</label><input id="pw-confirm" type="password" autocomplete="new-password"></div>
       <p class="err" id="pw-error" role="alert"></p>
       <button type="submit" class="btn primary" id="pw-submit">비밀번호 바꾸기</button>
@@ -540,14 +540,14 @@
           </div>
           <div class="sgroup">
             <h4>인사 정보 <span class="policy"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>관리자가 관리합니다</span></h4>
-            <dl class="kv"><dt>이름</dt><dd id="set-kv-name"></dd><dt>부서</dt><dd id="set-kv-dept"></dd><dt>직책</dt><dd id="set-kv-pos"></dd><dt>로그인 ID</dt><dd id="set-kv-id"></dd></dl>
+            <dl class="kv"><dt>이름</dt><dd id="set-kv-name"></dd><dt>부서</dt><dd id="set-kv-dept"></dd><dt>직책</dt><dd id="set-kv-pos"></dd><dt>아이디</dt><dd id="set-kv-id"></dd></dl>
           </div>
           <div class="sgroup">
             <h4>비밀번호</h4>
             <div class="srow" id="set-pw-closed"><span class="lb"><b>비밀번호 바꾸기</b><small>현재 비밀번호를 확인한 뒤 바꿉니다.</small></span><button type="button" class="btn line sm" id="set-pw-open">바꾸기</button></div>
             <form class="pwform" id="set-pw-form" novalidate hidden>
               <div class="field"><label for="set-pw-old">현재 비밀번호</label><input id="set-pw-old" type="password" autocomplete="current-password"></div>
-              <div class="field"><label for="set-pw-new">새 비밀번호</label><input id="set-pw-new" type="password" autocomplete="new-password" aria-describedby="set-pw-help"><div class="help" id="set-pw-help">8자 이상. 쉬운 비밀번호는 서버가 받지 않을 수 있습니다.</div></div>
+              <div class="field"><label for="set-pw-new">새 비밀번호</label><input id="set-pw-new" type="password" autocomplete="new-password" aria-describedby="set-pw-help"><div class="help" id="set-pw-help">8자 이상, 특수문자(!@#$ 등)를 하나 이상 넣으세요.</div></div>
               <div class="field"><label for="set-pw-confirm">새 비밀번호 확인</label><input id="set-pw-confirm" type="password" autocomplete="new-password"></div>
               <div class="err-line" id="set-pw-error" role="alert" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.5"/></svg><span></span></div>
               <div class="acts"><button type="submit" class="btn primary sm" id="set-pw-submit">비밀번호 바꾸기</button><button type="button" class="btn ghost sm" id="set-pw-cancel">취소</button></div>

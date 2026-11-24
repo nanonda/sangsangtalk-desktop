@@ -225,3 +225,29 @@ export function blockedBy(policy, extension) {
   if ((policy?.blockedExtensions || []).includes(ext)) return { builtIn: false };
   return null;
 }
+
+// ---- Login rules (docs/p3-contract.md "추가: 로그인 규칙") ----
+// Staff sign in with an ID; the Zulip account is "<ID>@<LOGIN_DOMAIN>".
+export const LOGIN_ID = /^[A-Za-z0-9]{6,30}$/;
+export const LOGIN_ID_ERROR = "아이디는 영문·숫자 6~30자로 정하세요.";
+export const PASSWORD_ERROR = "비밀번호는 8자 이상이고 특수문자를 하나 이상 넣어야 합니다.";
+export const LOGIN_EMPTY_ERROR = "아이디와 비밀번호를 입력하세요.";
+export const LOGIN_FORMAT_ERROR = "아이디@도메인 형식으로 입력하세요."; // no "@" and no LOGIN_DOMAIN
+export const LOGIN_FAILED_ERROR = "아이디 또는 비밀번호가 올바르지 않습니다.";
+// Special character = ASCII punctuation (!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~). Korean letters are not special.
+const SPECIAL = /[!-\/:-@\[-`{-~]/;
+
+// "Hong01" + "sangsangtalk.test" -> "hong01@sangsangtalk.test"; an ID with "@" (or no domain set) keeps its form.
+// Always lower case, so Zulip's failed-login count (per typed username) and the audit log see one form.
+export function loginEmail(id, domain) {
+  const text = String(id || "").trim();
+  return (text && !text.includes("@") && domain ? `${text}@${domain}` : text).toLowerCase();
+}
+
+// New passwords only (admin create, password change): 8–100 characters (code points, as the browser counts)
+// with at least one ASCII punctuation mark. Sign-in and unlock never check this (older passwords keep working).
+export function validNewPassword(password) {
+  if (typeof password !== "string") return false;
+  const length = Array.from(password).length;
+  return length >= 8 && length <= 100 && SPECIAL.test(password);
+}

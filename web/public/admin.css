@@ -169,3 +169,6 @@ dialog.drawer .alert { margin: 0; }
 .ro { display: flex; align-items: baseline; gap: 8px; }
 .ro b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .ro span { font-size: 13px; color: var(--ink-3); }
+
+/* 아이디 열: 기본 도메인과 다른 계정의 도메인 */
+.admin-page code .dom { color: var(--ink-3); font-weight: 400; }

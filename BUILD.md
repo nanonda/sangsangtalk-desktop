@@ -76,9 +76,35 @@ All four are `0.1.0` now. The web server and the installer are deployed separate
 - `sangsangtalk-windows-executable` — the standalone executable
 - `sangsangtalk-windows-nsis` — the NSIS installer
 
+A dispatched run with `app_url` adds a suffix to both names (below).
+
 The workflow action implementations are pinned to immutable commit SHAs. npm and Cargo dependency lockfiles are committed, and direct application dependencies use exact versions.
 
 Signing is off unless the workflow is dispatched with `sign` set to true. The workflow file does not contain secret values.
+
+### Building for a server address (`app_url`)
+
+`push` and `pull_request` builds always use the development default `http://127.0.0.1:43123/`. To build an installer for a server, run the workflow by hand:
+
+1. GitHub → the repository → **Actions** → **Windows** (left list) → **Run workflow**.
+2. Pick the branch (`main`), and type the address in **app_url**, for example `https://107.10.100.19/` (the closed-network test server, `ops/test-server.md`). Leave `sign` off unless the signing secrets exist.
+3. **Run workflow**. When the run is green, download the artifacts from the run's **Summary** page.
+
+The value follows the rule in "Production (closed-network) build" below: lowercase `http://` or `https://`, a host (DNS name or IPv4), an optional `:port`, and a trailing `/`. `https://107.10.100.19/` is accepted (`build.rs` allows IPv4 hosts). These fail the run: no trailing slash (`https://107.10.100.19`), the default port written out (`https://107.10.100.19:443/`), a path, uppercase letters, or IPv6. An empty `app_url` builds the development default, the same as a push build.
+
+The workflow passes the value to the build only as the `SANGSANGTALK_APP_URL` environment variable. It checks the format first and stops before the build if the value has anything else (for example a line break). After the build it checks that `desktop/src-tauri/gen/schemas/capabilities.json` names the address.
+
+With an address the artifact names get a suffix made from the host and port, so installers for different servers are not mixed up:
+
+| `app_url` | Artifacts |
+| --- | --- |
+| empty, or a push build | `sangsangtalk-windows-executable`, `sangsangtalk-windows-nsis` |
+| `https://107.10.100.19/` | `sangsangtalk-windows-executable-107-10-100-19`, `sangsangtalk-windows-nsis-107-10-100-19` |
+| `https://talk.example.org:8443/` | `...-talk-example-org-8443` |
+
+The installer file inside keeps the name `SangsangTalk_<version>_x64-setup.exe`. Rename it or keep it in the suffixed folder when you hand it out. CI does not set `SANGSANGTALK_CAPTURE_BLOCK`, so these installers have capture blocking off.
+
+The address is compiled in. A server whose address changes needs a new installer.
 
 ## Signing secrets
 
@@ -149,6 +175,7 @@ Cargo rebuilds the app when the value changes (`rerun-if-env-changed`). The GitH
 - `ops/compose/compose.app.yaml` ([app]: Zulip, RabbitMQ, Redis, Memcached; outbound Internet features off) and `ops/compose/compose.db.yaml` ([DB]: PostgreSQL 14). Both use the project name `sangsangtalk`, so volume and secret names match the development stack. Run them with `docker compose --env-file /etc/sangsangtalk/zulip.env -f ops/compose/<file> up -d`.
 - `ops/nginx/sangsangtalk.conf` and `ops/systemd/sangsangtalk-web.service` ([web]).
 - `ops/firewall.md`: allowed ports per tier.
+- `ops/test-server.md`: the one-server test setup reached by IP (`https://107.10.100.19/` for staff, Zulip admin on port 8443), step by step in Korean, including the `app_url` CI build.
 
 The development `compose.yaml` reads `ZULIP_EXTERNAL_HOST` (default `localhost.localdomain:9991`) and `ZULIP_HTTPS_PORT` (default `9991`). With both unset it renders exactly as before.
 
