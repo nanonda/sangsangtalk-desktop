@@ -56,9 +56,9 @@ git log -1 --format='%H %cs %s'               # 반입할 커밋 확인(아래 <
 docker pull --platform linux/amd64 rockylinux/rockylinux:9.5
 
 # 미리보기(아무것도 만들지 않음)
-bash ops/make-offline-bundle.sh <커밋> --with-rocky9 --rocky-image rockylinux/rockylinux:9.5 --dry-run
+bash ops/make-offline-bundle.sh <커밋> --with-rocky9 --rocky-image rockylinux/rockylinux:9.5 --out "C:/Users/<사용자>/sangsangtalk-offline" --dry-run
 # 실제로 만들기
-bash ops/make-offline-bundle.sh <커밋> --with-rocky9 --rocky-image rockylinux/rockylinux:9.5
+bash ops/make-offline-bundle.sh <커밋> --with-rocky9 --rocky-image rockylinux/rockylinux:9.5 --out "C:/Users/<사용자>/sangsangtalk-offline"
 ```
 
 - 결과: `C:\Users\<사용자>\sangsangtalk-offline\sangsangtalk-offline-<커밋 12자리>\`
@@ -67,7 +67,7 @@ bash ops/make-offline-bundle.sh <커밋> --with-rocky9 --rocky-image rockylinux/
 - 확인 필요: 9.5 컨테이너 안의 dnf가 9.5 저장소를 쓰는지 최신 9.x 저장소를 쓰는지. 9.5가 지원 종료되어 9.5 저장소를 찾지 못하면 스크립트가 dnf 오류로 멈춘다. 그때도 `--rocky-image` 없이 만든다.
   어느 쪽이든 `rpms/BUILT-ON.txt`에 받은 컨테이너의 OS 버전이 남는다. 최신 9.x RPM이면 서버에 설치할 때 glibc 같은 기본 패키지가 같은 9.x 안에서 함께 올라갈 수 있다(`rocky9.md` 1절).
 - 서버가 `aarch64`라면(설치 당일 `uname -m`) `--platform linux/arm64`로 다시 만든다. 기본값 `linux/amd64`는 x86_64용이다.
-- Git Bash에서 docker의 `-v` 경로 문제로 RPM 단계가 실패하면 그 오류를 PM에게 보고한다(확인 필요: 이 PC의 Git Bash에서 `--with-rocky9`를 끝까지 돌린 기록은 확인하지 못함).
+- **Git Bash에서는 `--out`을 Windows 형식 경로로 준다**(예 `--out "C:/Users/<사용자>/sangsangtalk-offline"`). 기본값(`~/…` → `/c/Users/…`)으로 두면 Git Bash가 docker `-v` 경로를 잘못 바꿔 RPM이 컨테이너 밖에 남지 않고 "RPM을 하나도 받지 못했다"로 중단된다. `MSYS_NO_PATHCONV=1`은 스크립트의 git 검사를 깨뜨리므로 쓰지 않는다(2026-11-24 확인).
 
 함께 USB에 담을 것:
 
@@ -612,8 +612,8 @@ chmod 0644 /etc/cron.d/sangsangtalk-backup
 
 ## 확인 필요 (설치하면서 결과를 PM에게)
 
-1. (태그는 있음, 2026-11-24 확인) `rockylinux/rockylinux:9.5` 컨테이너의 dnf가 9.5 저장소로 받는지(아니면 최신 9.x). 실패 시 `--rocky-image` 없이 만든다(1절).
-2. 이 PC(Windows Git Bash)에서 `--with-rocky9` 패키지 만들기가 끝까지 되는지(1절).
+1. (확인됨, 2026-11-24) `rockylinux:9.5` 컨테이너도 dnf는 **최신 9.x 저장소**에서 받는다(RPM 155개 중 57개가 el9_8·el9_9). 9.5 서버에 설치하면 Docker 의존성과 함께 일부 시스템 패키지가 최신 9.x로 올라간다. 처음부터 최신 9.x로 설치하는 것을 권장한다(3절).
+2. (확인됨, 2026-11-24) 이 PC(Windows Git Bash)에서 `--out`을 Windows 형식 경로로 주면 끝까지 된다(1절). 결과 1.6GB, SHA256SUMS 174개 모두 OK.
 3. 서버 아키텍처(`uname -m`), 실제 NIC 이름, DATA 디스크 장치 이름, 직원 PC 대역, 관리자 PC IP, 내부 NTP 주소.
 4. Rocky 9.5에서 반입 USB(exFAT/NTFS)를 마운트할 수 있는지(안 되면 `scp`).
 5. 최소 설치에 `lvm2`·`xfsprogs`·`cronie`가 있는지(없으면 DVD ISO 저장소).
