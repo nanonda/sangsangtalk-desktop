@@ -30,11 +30,13 @@ import { fileURLToPath } from "node:url";
 import { cleanFileName, contentDisposition, downloadName, extensionOf } from "../lib/files.mjs";
 // 3단계 설정·정책 검사도 실제 서버와 같은 함수를 쓴다.
 import {
-  applyPolicyPatch, applyPrefsPatch, blockedBy, blockedExtensionsDotted, cleanKeyword, emptyPolicy, KEYWORD_ERRORS, KEYWORD_MAX,
+  applyPolicyPatch, applyPrefsPatch, blockedBy, blockedExtensionsDotted, cleanKeyword, emptyPolicy, KEYWORD_ERRORS,
   POLICY_BLOCKED_ERROR, presentPolicy, presentPrefs, LOGIN_ID, LOGIN_ID_ERROR, PASSWORD_ERROR, loginEmail, validNewPassword,
   LOGIN_EMPTY_ERROR, LOGIN_FORMAT_ERROR, LOGIN_FAILED_ERROR,
 } from "../lib/settings.mjs";
 import { AVATAR_ERRORS, AVATAR_MAX_BYTES, imageType, singleFilePart } from "../lib/avatar.mjs";
+import { changeKeywordList, keywordHit } from "../lib/keywords.mjs";
+import { sendPdfTest } from "./pdf-test.mjs";
 
 const root = process.argv[2] || fileURLToPath(new URL("../public/", import.meta.url));
 const port = Number(process.argv[3] || 43190);
@@ -278,6 +280,7 @@ function present(message, { receiptIds = null } = {}) {
   const out = {
     ...message, mentionedMe: message.mentions.includes(me.userId), starred: starredIds.has(message.id), unreadCount: null,
     alerted: isAlerted(message),
+    alertedWords: alertedWordsOf(message), // P4 K1: 말풍선 강조용
     avatarUrl: avatarOf(message.senderId), // P1: 보낸 사람 사진(없으면 "")
   };
   // 답장의 원문이 회수됐으면 인용도 회수 표시(실제 서버는 원문 상태를 확인한다).
@@ -415,10 +418,15 @@ try {
 }
 // N4 키워드(실제 서버는 Zulip alert words). 남이 보낸, 회수 안 된 메시지에 키워드가 들어 있으면 alerted.
 const keywords = ["예산"];
+// P4 K1: 실제 서버와 같은 판정(lib/keywords.mjs). 멘션한 사람 이름("@홍길동")은 본문에서 빼고 본다.
+function alertedWordsOf(message) {
+  if (message.senderId === me.userId || message.recalled || message.note) return [];
+  let text = message.content;
+  for (const id of message.mentions || []) text = text.split(`@${nameOf(id)}`).join(" ");
+  return keywordHit(text, keywords);
+}
 function isAlerted(message) {
-  if (message.senderId === me.userId || message.recalled || message.note) return false;
-  const text = message.content.toLowerCase();
-  return keywords.some((word) => text.includes(word.toLowerCase()));
+  return alertedWordsOf(message).length > 0;
 }
 // D1 관리자 정책
 let policy = emptyPolicy();
@@ -1058,14 +1066,11 @@ http.createServer(async (req, res) => {
     // N4 키워드 알림
     if (p === "/api/keywords" && method === "GET") return json(res, 200, { keywords: [...keywords] });
     if (p === "/api/keywords" && (method === "POST" || method === "DELETE")) {
+      // P4 K1: 최대 10개(이미 넘게 가진 사람은 지우기만), 대소문자 무시 중복 금지. 실제 서버와 같은 함수.
       const word = cleanKeyword(method === "POST" ? (await body(req)).keyword : url.searchParams.get("keyword"));
-      if (!word) return json(res, 400, { error: KEYWORD_ERRORS.invalid });
-      const index = keywords.findIndex((one) => one.toLowerCase() === word.toLowerCase());
-      if (method === "POST" && index === -1) {
-        if (keywords.length >= KEYWORD_MAX) return json(res, 400, { error: KEYWORD_ERRORS.full });
-        keywords.push(word);
-      }
-      if (method === "DELETE" && index !== -1) keywords.splice(index, 1);
+      const result = changeKeywordList(keywords, method, word, KEYWORD_ERRORS);
+      if (!result.list) return json(res, result.status, { error: result.error });
+      keywords.splice(0, keywords.length, ...result.list);
       return json(res, 200, { keywords: [...keywords] });
     }
 
@@ -1403,6 +1408,9 @@ http.createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
 
+    // P4 S1: PDF 뷰어 시험 응답(sandbox | alt). web/dev/pdf-test.mjs
+    if (p === "/api/dev/pdf-test" && method === "GET") return sendPdfTest(res, url.searchParams.get("mode"));
+
     // 개발용 흉내
     if (p === "/api/dev/simulate" && method === "POST") {
       const b = await body(req);
@@ -1618,6 +1626,7 @@ http.createServer(async (req, res) => {
           return json(res, 200, { user: adminUser(userId) });
         }
         if (!adminMatch[2] && method === "PATCH") {
+          const before = adminUser(userId); // 감사 로그 target "<userId>:<바뀐 필드>"(실제 서버와 같음)
           const b = await body(req);
           if (b.role !== undefined && !ROLE_NAMES.includes(b.role)) return json(res, 400, { error: "역할을 확인하세요." });
           if (b.role !== undefined && userId === me.userId) return json(res, 400, { error: "내 역할은 바꿀 수 없습니다." });
@@ -1631,7 +1640,8 @@ http.createServer(async (req, res) => {
             info.mustChangePassword = b.mustChangePassword;
           }
           if (person) person.title = [info.position, info.department].filter(Boolean).join(" · ");
-          audit("admin_user_update", userId);
+          const after = adminUser(userId);
+          audit("admin_user_update", `${userId}:${["fullName", "department", "position", "role"].filter((key) => before[key] !== after[key]).join(",")}`);
           return json(res, 200, { user: adminUser(userId) });
         }
       }

@@ -593,7 +593,7 @@
 
           <div class="sgroup" id="set-kw-group" hidden>
             <h4 id="set-kw-h">키워드 알림</h4>
-            <p class="desc">이 단어가 들어간 메시지는 멘션처럼 알립니다. 알림 끈 방에서도 알리고, 방해 금지 중에는 알리지 않습니다.</p>
+            <p class="desc">단어가 들어 있으면 알립니다(조사·합성어 포함). 알림 끈 방에서도 알리고, 방해 금지 중에는 알리지 않습니다.</p>
             <div class="kws" id="set-kws" role="list" aria-labelledby="set-kw-h"></div>
             <form class="kw-add" id="set-kw-form" novalidate><input class="inp" id="set-kw-input" maxlength="30" autocomplete="off" placeholder="키워드 입력 (2~30자)" aria-label="새 키워드"><button type="submit" class="btn line sm" id="set-kw-add">추가</button><span class="note" id="set-kw-count"></span></form>
             <div class="err-line" id="set-kw-error" role="alert" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.5"/></svg><span></span></div>
@@ -645,6 +645,10 @@
               <label class="radio"><input type="radio" name="set-enter" value="enter"><kbd class="k">Enter</kbd>로 보내기<small>줄 바꿈은 Shift+Enter</small></label>
               <label class="radio"><input type="radio" name="set-enter" value="ctrl"><kbd class="k">Ctrl</kbd>+<kbd class="k">Enter</kbd>로 보내기<small>줄 바꿈은 Enter</small></label>
             </div>
+          </div>
+          <div class="sgroup">
+            <h4>입력</h4>
+            <div class="srow"><span class="lb"><b>맞춤법 검사</b><small>입력창에서 틀린 낱말에 밑줄을 긋습니다. 끄면 밑줄이 보이지 않습니다.</small></span><button type="button" class="toggle" id="set-spell" role="switch" aria-checked="true" aria-label="맞춤법 검사"></button></div>
           </div>
           <div class="sgroup">
             <h4>사진</h4>

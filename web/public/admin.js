@@ -41,6 +41,8 @@ const ACTION_LABEL = {
   admin_audit_view: "감사 로그 보기",
   admin_user_logout: "세션 끊기",
   password_change: "비밀번호 변경",
+  lock: "화면 잠금",
+  unlock_fail: "잠금 해제 실패",
   urgent_send: "중요 메시지",
   notice_ack: "공지 확인",
   session_revoke: "다른 기기 로그아웃",
@@ -121,6 +123,63 @@ function toast(text, { error = false } = {}) {
   toastTimer = window.setTimeout(() => {
     node.textContent = "";
   }, error ? 8000 : 4000);
+}
+
+/* ── K2 초성 검색(docs/p4-contract.md K2, 4-A QA·리뷰 → PM 결정). app.js와 admin.js에 같은 코드를 둔다(바꾸면 둘 다). ──
+ * matchKorean(name, query, others) → { hit, rank }
+ *   rank 0: 이름 첫 글자부터 맞음 / 1: 이름 어디서든 맞음 / 2: 그 밖의 필드(직위·부서 등, 그냥 포함)
+ * 규칙: 이름·검색어의 공백은 무시 · 초성은 그 글자의 초성과 비교 · 완성 글자는 같아야
+ *       · 마지막 글자: 받침이 없으면 초성·중성만, 받침이 있으면 "받침 일치" 또는 "이름 글자에 받침이 없고 그 받침이 다음 글자의 초성"
+ *         (조합 중 "홍기"·"홍긷" → 홍기동, "김"은 "기현"에 안 걸림) · 쌍자음 구분 · 영문은 대소문자 무시 */
+const CHOSEONG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+// 받침 번호(1~27) → 그 받침을 다음 글자로 넘길 때의 [남는 받침 번호, 넘어가는 초성]
+const JONG_SPLIT = { 1: [0, "ㄱ"], 2: [0, "ㄲ"], 3: [1, "ㅅ"], 4: [0, "ㄴ"], 5: [4, "ㅈ"], 6: [4, "ㅎ"], 7: [0, "ㄷ"], 8: [0, "ㄹ"],
+  9: [8, "ㄱ"], 10: [8, "ㅁ"], 11: [8, "ㅂ"], 12: [8, "ㅅ"], 13: [8, "ㅌ"], 14: [8, "ㅍ"], 15: [8, "ㅎ"], 16: [0, "ㅁ"], 17: [0, "ㅂ"],
+  18: [17, "ㅅ"], 19: [0, "ㅅ"], 20: [0, "ㅆ"], 21: [0, "ㅇ"], 22: [0, "ㅈ"], 23: [0, "ㅊ"], 24: [0, "ㅋ"], 25: [0, "ㅌ"], 26: [0, "ㅍ"], 27: [0, "ㅎ"] };
+
+function hangulParts(char) {
+  const code = char ? char.codePointAt(0) - 0xac00 : -1;
+  if (code < 0 || code > 11171) return null;
+  return { initial: CHOSEONG[Math.floor(code / 588)], medial: Math.floor((code % 588) / 28), final: code % 28 };
+}
+
+function charMatches(q, s, last, next) {
+  if (q === s) return true;
+  if (CHOSEONG.includes(q)) return hangulParts(s)?.initial === q;
+  const qp = hangulParts(q);
+  if (!qp || !last) return false;
+  const sp = hangulParts(s);
+  if (!sp || sp.initial !== qp.initial || sp.medial !== qp.medial) return false;
+  if (!qp.final || sp.final === qp.final) return true;
+  // 조합 중: 친 받침(의 뒷부분)이 다음 글자의 초성으로 넘어갈 수 있으면 맞는 것으로 본다.
+  const [rest, moved] = JONG_SPLIT[qp.final] || [];
+  return sp.final === rest && hangulParts(next)?.initial === moved;
+}
+
+function koreanIndex(name, query) {
+  const s = Array.from(name);
+  const q = Array.from(query);
+  for (let i = 0; i + q.length <= s.length; i += 1) {
+    if (q.every((char, j) => charMatches(char, s[i + j], j === q.length - 1, s[i + j + 1]))) return i;
+  }
+  return -1;
+}
+
+function matchKorean(name, query, others = []) {
+  const q = String(query || "").normalize("NFC").toLowerCase().replace(/\s+/g, "");
+  if (!q) return { hit: true, rank: 0 };
+  const n = String(name || "").normalize("NFC").toLowerCase().replace(/\s+/g, "");
+  const at = koreanIndex(n, q);
+  if (at >= 0) return { hit: true, rank: at === 0 ? 0 : 1 };
+  const plain = String(query || "").normalize("NFC").trim().toLowerCase();
+  if (others.some((text) => String(text || "").normalize("NFC").toLowerCase().includes(plain))) return { hit: true, rank: 2 };
+  return { hit: false, rank: 3 };
+}
+
+/* 같은 rank 안에서는 가나다순 */
+function byMatch(query, nameOf, othersOf = () => []) {
+  return (a, b) => matchKorean(nameOf(a), query, othersOf(a)).rank - matchKorean(nameOf(b), query, othersOf(b)).rank
+    || String(nameOf(a) || "").localeCompare(String(nameOf(b) || ""), "ko");
 }
 
 function localId(loginId) {
@@ -405,8 +464,15 @@ function filteredUsers() {
   return state.users
     .filter((user) => which === "all" || (which === "active" ? user.active : !user.active))
     .filter((user) => !dept || user.department === dept)
-    .filter((user) => !query || user.fullName.toLowerCase().includes(query) || String(user.loginId).toLowerCase().includes(query))
-    .sort((a, b) => Number(b.active) - Number(a.active) || (a.department || "").localeCompare(b.department || "", "ko") || a.fullName.localeCompare(b.fullName, "ko"));
+    // K2: 이름은 초성·글자별, 아이디·부서·직위는 그냥 포함. 찾는 중이면 맞는 정도 순서가 먼저다.
+    .filter((user) => matchKorean(user.fullName, query, userOthers(user)).hit)
+    .sort((a, b) => (query
+      ? matchKorean(a.fullName, query, userOthers(a)).rank - matchKorean(b.fullName, query, userOthers(b)).rank || a.fullName.localeCompare(b.fullName, "ko")
+      : Number(b.active) - Number(a.active) || (a.department || "").localeCompare(b.department || "", "ko") || a.fullName.localeCompare(b.fullName, "ko")));
+}
+
+function userOthers(user) {
+  return [String(user.loginId || ""), user.department || "", user.position || ""];
 }
 
 function renderUsers() {
@@ -779,30 +845,129 @@ $("#sync-run").addEventListener("click", async () => {
 
 /* ── C2 감사 로그 ── */
 
+/* 감사 로그 "대상" 칸: 백엔드 형식표(실서버=목업, 4-A Q3) 그대로. 모르는 형식은 원래 값 그대로 둔다. */
+function fileNameOf(path) {
+  const decode = (value) => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
+  const [base, query = ""] = String(path).split("?");
+  const last = base.split("/").pop() || "";
+  if (!last || /^\.[^./]*$/.test(last)) {
+    const named = new URLSearchParams(query).get("name"); // URLSearchParams가 이미 디코딩한다
+    if (named) return named;
+  }
+  return decode(last || base);
+}
+
 function auditTarget(entry) {
   const target = String(entry.target ?? "");
-  if (!target) return "—";
-  if (entry.action === "recall" || entry.action === "file_upload") return /^\d+$/.test(target) ? `메시지 #${target}` : target;
-  if (entry.action === "file_download") {
-    const last = target.split("/").pop() || target;
-    try {
-      return decodeURIComponent(last);
-    } catch {
-      return last;
+  const action = String(entry.action || "");
+  const id = /^\d+$/.test(target) ? Number(target) : null;
+  switch (action) {
+    case "login":
+      if (target === "browser_admin") return "브라우저 관리자 로그인";
+      break;
+    case "login_fail":
+      if (target === "app_only") return "데스크톱 앱 전용이라 거부";
+      if (target) return localId(target); // 로그인에 쓴 아이디(@ 앞만)
+      break;
+    case "logout":
+      if (target === "unlock_failed") return "잠금 해제 5번 실패로 로그아웃";
+      if (target === "unlock_rate_limited") return "잠금 해제 시도 제한(30분)으로 로그아웃";
+      break;
+    case "lock":
+      if (!target) return "화면 잠금";
+      break;
+    case "unlock_fail":
+      if (/^[1-5]$/.test(target)) return `${target}번째 실패`;
+      break;
+    case "password_change":
+      if (target === "rate_limited") return "시도 제한";
+      break;
+    case "recall":
+    case "urgent_send":
+      if (id !== null) return `메시지 #${id}`;
+      break;
+    case "notice_ack": {
+      const room = roomOf(target);
+      if (room) return room;
+      break;
     }
+    case "file_upload":
+    case "file_download":
+      if (target.includes("/")) return fileNameOf(target);
+      if (id !== null) return `메시지 #${id}`;
+      break;
+    case "avatar_change":
+      if (target === "upload") return "사진 올림";
+      if (target === "delete") return "사진 지움";
+      break;
+    case "session_revoke": {
+      const others = /^others:(\d+)$/.exec(target);
+      if (others) return `다른 로그인 ${Number(others[1])}개 끊음`;
+      if (/^[a-f0-9]{12}$/i.test(target)) return "로그인 1개 끊음";
+      break;
+    }
+    case "admin_user_create":
+      if (id !== null) return nameOf(id);
+      break;
+    case "admin_user_update": {
+      const match = /^(\d+):([a-zA-Z,]*)$/.exec(target);
+      if (match) {
+        const FIELD = { fullName: "이름", department: "부서", position: "직위", role: "역할", mustChangePassword: "비밀번호 변경 요구" };
+        const fields = match[2].split(",").filter(Boolean).map((field) => FIELD[field] || field);
+        return `${nameOf(Number(match[1]))} · ${fields.length ? `${fields.join("·")} 바꿈` : "바꾼 것 없음"}`;
+      }
+      break;
+    }
+    case "admin_user_deactivate":
+      if (id !== null) return `${nameOf(id)} · 퇴직`;
+      break;
+    case "admin_user_reactivate":
+      if (id !== null) return `${nameOf(id)} · 복귀`;
+      break;
+    case "admin_user_logout": {
+      const match = /^(\d+):(\d+)$/.exec(target);
+      if (match) return `${nameOf(Number(match[1]))} · 로그인 ${Number(match[2])}개 끊음`;
+      break;
+    }
+    case "admin_password":
+      if (id !== null) return `${nameOf(id)} · 비밀번호 초기화 요청`;
+      break;
+    case "admin_policy": {
+      const parts = Object.fromEntries(target.split(",").map((part) => part.split(":")));
+      if ("preview" in parts || "ext" in parts) {
+        const out = [];
+        if ("preview" in parts) out.push(parts.preview === "1" ? "미리 보기 숨김 켬" : "미리 보기 숨김 끔");
+        if ("ext" in parts) out.push(`추가 확장자 ${Number(parts.ext) || 0}개`);
+        return out.join(" · ");
+      }
+      break;
+    }
+    case "admin_dept_sync": {
+      const match = /^(\d+)(?:\+(\d+))?\/(\d+)\/(\d+)$/.exec(target);
+      if (match) return `부서방 만듦 ${match[1]} · 되살림 ${match[2] || 0} · 넣음 ${match[3]} · 뺌 ${match[4]}`;
+      break;
+    }
+    default:
+      break;
   }
-  if (entry.action === "admin_dept_sync") {
-    const [made, added, removed] = target.split("/");
-    const [created, restored] = String(made || "0").split("+");
-    return `대화방 ${created || 0}${Number(restored) ? `(+다시 연 ${restored})` : ""} · +${added || 0} · −${removed || 0}`;
-  }
-  if (entry.action === "admin_user_logout") {
-    const [id, ended] = target.split(":");
-    return `${nameOf(Number(id))} · 세션 ${Number(ended) || 0}개`;
-  }
-  if (entry.action === "logout" && target === "unlock_failed") return "잠금 해제 5회 실패";
-  if (entry.action.startsWith("admin_") && /^\d+$/.test(target)) return nameOf(Number(target));
-  return target;
+  return target || "—";
+}
+
+/* "group:12:1012" → "그룹 12 · 메시지 #1012", "general:1012" → "전체 대화방 · 메시지 #1012", "dm:3:1012" → "1:1 홍길동 · …" */
+function roomOf(target) {
+  const match = /^(general|group:(\d+)|dm:(\d+)(?:-(\d+))?)(?::(\d+))?$/.exec(target);
+  if (!match) return "";
+  const messageId = match[5] || "";
+  let room = "전체 대화방";
+  if (match[2]) room = `그룹 ${match[2]}`;
+  if (match[3]) room = `1:1 ${nameOf(Number(match[3]))}${match[4] ? ` · ${nameOf(Number(match[4]))}` : ""}`;
+  return messageId ? `${room} · 메시지 #${messageId}` : room;
 }
 
 async function loadAudit() {
@@ -848,13 +1013,17 @@ function renderAudit(errorText = "") {
   }
   for (const entry of list.slice((state.auditPage - 1) * PAGE_AUDIT, state.auditPage * PAGE_AUDIT)) {
     const tr = el("tr");
-    const who = entry.action === "login_fail" && !entry.userId ? localId(entry.target) || "—" : nameOf(entry.userId);
+    const who = entry.action === "login_fail" && !entry.userId && entry.target !== "app_only" ? localId(entry.target) || "—" : nameOf(entry.userId);
     const ip = el("code", "", entry.ip || "—");
     const action = el("span");
     action.append(el("span", "act", entry.action || ""), ACTION_LABEL[entry.action] || (String(entry.action).startsWith("admin_") ? "관리 작업" : ""));
     const ok = entry.ok !== false;
     const result = el("span", ok ? "pill ok" : "pill fail", ok ? "성공" : "실패");
-    const cells = [el("span", "nowrap", formatTime(entry.at, { seconds: true })), who, ip, action, entry.action === "login_fail" ? "—" : auditTarget(entry), result];
+    const shownTarget = entry.action === "login_fail" && entry.target !== "app_only" ? "—" : auditTarget(entry);
+    const targetCell = el("span", "", shownTarget);
+    const rawTarget = String(entry.target ?? "");
+    if (rawTarget && rawTarget !== shownTarget) targetCell.title = rawTarget;
+    const cells = [el("span", "nowrap", formatTime(entry.at, { seconds: true })), who, ip, action, targetCell, result];
     for (const cell of cells) {
       const td = el("td");
       td.append(cell);

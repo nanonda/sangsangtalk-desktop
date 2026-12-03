@@ -7,17 +7,18 @@ import { createHash, randomBytes } from "node:crypto";
 import { createNoteStore } from "./lib/note-store.mjs";
 import { attachmentLines, extensionOf, attachmentUrl, canonicalUploadPath, cleanFileName, guessType, isBlockedName } from "./lib/files.mjs";
 import { createZulipFiles } from "./lib/zulip-files.mjs";
-import { ConfigError, loadConfig, zulipHostOptions } from "./lib/runtime-config.mjs";
+import { ConfigError, DEV_ZULIP_HOST, loadConfig, zulipHostOptions } from "./lib/runtime-config.mjs";
 import { createSessionStore } from "./lib/session-store.mjs";
 import {
-  RECALLED_TEXT, URGENT_LINE, applyMentions, excerptOf, messageFields, neutralizeSyntax, replyPrefix, splitRaw, widgetContent, widgetFields,
+  RECALLED_TEXT, URGENT_LINE, applyMentions, excerptOf, keywordText, messageFields, neutralizeSyntax, replyPrefix, splitRaw, widgetContent, widgetFields,
 } from "./lib/message-format.mjs";
 import { createAuditLog } from "./lib/audit-log.mjs";
 import { createAdminMetaStore, createNoticeStore, createPolicyStore, createPrefsStore } from "./lib/json-store.mjs";
-import { ACTIVITY_ID, createActivityStore } from "./lib/activity-store.mjs";
+import { ACTIVITY_ID, ACTIVITY_PER_KIND, createActivityStore } from "./lib/activity-store.mjs";
+import { changeKeywordList, createKeywordStore, keywordHit, KEYWORD_LIMIT } from "./lib/keywords.mjs";
 import { AVATAR_ERRORS, AVATAR_MAX_BYTES, imageType, multipartBody, singleFilePart } from "./lib/avatar.mjs";
 import {
-  KEYWORD_ERRORS, KEYWORD_MAX, POLICY_BLOCKED_ERROR, applyPolicyPatch, applyPrefsPatch, blockedBy, blockedExtensionsDotted, cleanKeyword,
+  KEYWORD_ERRORS, POLICY_BLOCKED_ERROR, applyPolicyPatch, applyPrefsPatch, blockedBy, blockedExtensionsDotted, cleanKeyword,
   presentPolicy, presentPrefs, LOGIN_ID, LOGIN_ID_ERROR, PASSWORD_ERROR, loginEmail, validNewPassword,
   LOGIN_EMPTY_ERROR, LOGIN_FORMAT_ERROR, LOGIN_FAILED_ERROR,
 } from "./lib/settings.mjs";
@@ -57,6 +58,10 @@ const adminMeta = createAdminMetaStore(path.join(dataDir, "admin-meta.json"));
 // P3 (docs/p3-contract.md): N6 replies / reactions, D1 admin policy.
 const activityStore = createActivityStore(path.join(dataDir, "activity.json"));
 const policyStore = createPolicyStore(path.join(dataDir, "policy.json"));
+// P4 K1: keywords.json is the source of keywords; userKeywords is its in-memory copy (one entry per user,
+// filled by ensureKeywords before any message is normalized for that user).
+const keywordStore = createKeywordStore(path.join(dataDir, "keywords.json"));
+const userKeywords = new Map(); // userId -> [keyword]
 let WEB_VERSION = null;
 try {
   WEB_VERSION = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8")).version || null;
@@ -336,7 +341,8 @@ function normalize(message, session, flags = message.flags) {
     poll: widget.poll,
     todo: widget.todo,
     // N4: Zulip's alert-word flag (set when the message arrived; my own messages never have it).
-    alerted: !fields.recalled && Array.isArray(flags) && flags.includes("has_alert_word") && message.sender_id !== session?.userId,
+    // P4 K1: decided here from the user's keywords (Zulip's has_alert_word is not used). Never on my own messages.
+    ...keywordFields(message, fields, session),
     urgent: fields.urgent, // N7
     avatarUrl: avatarUrlFor(message.sender_id, message.avatar_url), // P1: sender's photo, "" for none
   };
@@ -363,6 +369,12 @@ function normalize(message, session, flags = message.flags) {
   return null;
 }
 
+function keywordFields(message, fields, session) {
+  if (fields.recalled || !session || message.sender_id === session.userId) return { alerted: false, alertedWords: [] };
+  const words = keywordHit(keywordText(message.content), userKeywords.get(session.userId) || []);
+  return { alerted: words.length > 0, alertedWords: words };
+}
+
 function isGeneral(message) {
   return typeof message.display_recipient === "string"
     && message.display_recipient.toLowerCase() === CHANNEL;
@@ -378,7 +390,7 @@ async function ensureQueue(session) {
       // reactions, stars, polls); typing becomes `typing`; user_status keeps the status cache current.
       event_types: JSON.stringify([
         "message", "subscription", "stream", "update_message", "reaction", "submessage",
-        "update_message_flags", "typing", "user_status",
+        "update_message_flags", "typing", "user_status", "delete_message",
       ]),
     },
   });
@@ -733,6 +745,9 @@ async function handleLogin(request, response, { appOnly = false } = {}) {
   }
   const sid = randomBytes(32).toString("hex");
   sessions.set(sid, session);
+  // P4 K1: messages may have arrived while this person was away; their keyword results are read again.
+  invalidateKeywordSearch(session.userId);
+  invalidateActivity(session.userId);
   persistSessions();
   audit(request, session, "login", appOnly ? "browser_admin" : "");
   sendJson(response, 200, publicUser(session), [sessionCookie(sid, SESSION_TTL_MS / 1000)]);
@@ -1485,6 +1500,7 @@ async function sendMessage(session, request, urgentSlot) {
     poll: null,
     todo: null,
     alerted: false,
+    alertedWords: [],
     urgent,
   };
   if (urgent) audit(request, session, "urgent_send", message.id);
@@ -1676,6 +1692,7 @@ async function editMessage(session, messageId, body) {
   const content = [parts.prefix + applyMentions(neutralizeSyntax(text), mentioned), ...parts.fileLines].filter(Boolean).join("\n");
   if (content.length > 10000) throw httpError(400, "메시지가 너무 깁니다.", "long");
   await patchContent(session, raw.id, content);
+  dropKeywordMessage(raw.id); // keywords may have come or gone with the new text
   return { message: await editedMessage(session, raw.id) };
 }
 
@@ -1690,6 +1707,7 @@ async function recallMessage(session, messageId) {
   // N6: a recalled reply is no longer activity for anyone.
   try {
     for (const owner of await activityStore.removeMessage(raw.id)) invalidateActivity(owner);
+    dropKeywordMessage(raw.id);
   } catch (error) {
     console.error(`[sangsang] 활동 기록을 지우지 못했습니다 (${error.message}).`);
   }
@@ -1893,11 +1911,96 @@ async function messagesById(session, ids) {
   return out;
 }
 
+// ---- P4 load (1,000 staff): shared member names and per-user keyword search results ----
+const SHARED_MEMBERS_MS = 60 * 1000;
+let sharedMembers = null; // { at, names } | { at: 0, loading: promise }
+// Names of everyone, read once a minute for the whole server (one 1,000-person list instead of one per user).
+async function memberNames(session) {
+  if (sharedMembers?.names && Date.now() - sharedMembers.at < SHARED_MEMBERS_MS) return sharedMembers.names;
+  if (!sharedMembers?.loading) {
+    const loading = fetchMembers(session).then((members) => {
+      sharedMembers = { at: Date.now(), names: new Map(members.map((user) => [user.user_id, user.full_name || user.email])) };
+      return sharedMembers.names;
+    }, (error) => {
+      sharedMembers = null;
+      throw error;
+    });
+    sharedMembers = { ...(sharedMembers || {}), loading };
+  }
+  return sharedMembers.loading;
+}
+
+// The keyword part of a user's activity changes only with keyword messages or keyword edits, so its searches
+// (one per keyword) are reused for KEYWORD_SEARCH_MS; an @all mention then costs one mention search per user.
+const KEYWORD_SEARCH_MS = 10 * 60 * 1000; // cleared on sign-in, keyword messages and keyword changes
+const KEYWORD_SEARCH_PARALLEL = 3;
+const KEYWORD_CACHE_ITEMS = 400; // per user, newest kept: 200 shown after mention items are taken out
+// userId -> { at, key, items: [{ id, timestamp, senderId, kind, groupId, peerId, excerpt }] } — only what the
+// activity centre needs (alerted messages from others), never whole messages.
+const keywordSearchCache = new Map();
+function invalidateKeywordSearch(userId) {
+  keywordSearchCache.delete(userId);
+}
+
+// A recalled or edited message leaves every user's keyword results at once (also users who are offline).
+function dropKeywordMessage(messageId) {
+  for (const [userId, entry] of keywordSearchCache) {
+    if (!entry.items.some((item) => item.id === messageId)) continue;
+    keywordSearchCache.delete(userId);
+    invalidateActivity(userId);
+  }
+}
+
+// Expired entries go (users who never come back included).
+setInterval(() => {
+  const now = Date.now();
+  for (const [userId, entry] of keywordSearchCache) if (now - entry.at >= KEYWORD_SEARCH_MS) keywordSearchCache.delete(userId);
+}, 5 * 60 * 1000).unref();
+
+// Zulip's search (PGroonga) reads ( ) " - + OR as query syntax: only plain words are sent, and keywordHit
+// decides on the result. A keyword with no plain word left is not searched (it still alerts live messages).
+function keywordSearchText(word) {
+  return String(word).replace(/[()"'\-+*~<>:\\^|!{}[\]@#=&]/g, " ").split(/\s+/)
+    .filter((part) => part && !/^(OR|AND|NOT)$/i.test(part)).join(" ");
+}
+
+async function keywordMessages(session, noteIds) {
+  const words = await ensureKeywords(session);
+  const key = words.join("\u0000");
+  const cached = keywordSearchCache.get(session.userId);
+  if (cached && cached.key === key && Date.now() - cached.at < KEYWORD_SEARCH_MS) return cached.items;
+  const searches = words.map(keywordSearchText).filter((text, index, all) => text && all.indexOf(text) === index);
+  const results = [];
+  for (let start = 0; start < searches.length; start += KEYWORD_SEARCH_PARALLEL) {
+    const batch = searches.slice(start, start + KEYWORD_SEARCH_PARALLEL);
+    results.push(...await Promise.all(batch.map(async (text) => {
+      try {
+        return await searchNarrow(session, [{ operator: "search", operand: text }], 200, noteIds);
+      } catch (error) {
+        if (error.status === 401) throw error;
+        console.error(`[sangsang] 키워드 검색을 건너뜁니다 (${error.status || error.code || error.message}).`);
+        return [];
+      }
+    })));
+  }
+  const seen = new Set();
+  const items = results.flat()
+    .filter((message) => message.alerted && message.senderId !== session.userId && !seen.has(message.id) && seen.add(message.id))
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, KEYWORD_CACHE_ITEMS)
+    .map((message) => ({
+      id: message.id, timestamp: message.timestamp, senderId: message.senderId,
+      kind: message.kind, groupId: message.groupId, peerId: message.peerId, excerpt: activityExcerpt(message),
+    }));
+  keywordSearchCache.set(session.userId, { at: Date.now(), key, items });
+  return items;
+}
+
 async function activityList(session) {
   const nowSec = Math.floor(Date.now() / 1000);
   const cutoff = nowSec - 30 * 86400;
   const stored = await activityStore.get(session.userId);
-  const names = new Map((await fetchMembers(session)).map((user) => [user.user_id, user.full_name || user.email]));
+  const names = await memberNames(session);
   const noteIds = new Set((await noteRecords(session)).map((note) => note.messageId)); // read once
   const items = [];
   const push = (kind, id, at, message, actorId, extra = {}) => {
@@ -1911,9 +2014,12 @@ async function activityList(session) {
     .filter((message) => message.senderId !== session.userId);
   const mentionIds = new Set(mentioned.map((message) => message.id));
   for (const message of mentioned) push("mention", `mention:${message.id}`, message.timestamp, message, message.senderId);
-  for (const message of await searchNarrow(session, [{ operator: "is", operand: "alerted" }], 200, noteIds)) {
-    if (message.senderId === session.userId || mentionIds.has(message.id)) continue;
-    push("keyword", `keyword:${message.id}`, message.timestamp, message, message.senderId);
+  // P4 K1: one Zulip search per keyword (PGroonga finds "예산" inside "추경예산이"), then our own rule decides.
+  const keywordIds = new Set();
+  for (const item of await keywordMessages(session, noteIds)) {
+    if (mentionIds.has(item.id) || keywordIds.has(item.id)) continue;
+    keywordIds.add(item.id);
+    push("keyword", `keyword:${item.id}`, item.timestamp, item, item.senderId, { excerpt: item.excerpt });
   }
   // Notice activity is the record of notices set (activity.json), kept after a notice is replaced or removed.
   // current: it is still the room's notice (notices.json); an unreadable notices.json just leaves it false.
@@ -1939,7 +2045,10 @@ async function activityList(session) {
     push("notice", `notice:${key.replace(/[^0-9a-z:]/g, "_")}:${message.id}`, notice.setAt, message, notice.setBy, { ackRequired: notice.ackRequired, current });
   }
   items.sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
-  return { items, ...unseenCounts(items), seenAt: stored.seenAt };
+  // At most ACTIVITY_PER_KIND per kind (newest kept): ten keyword searches can bring far more.
+  const perKind = {};
+  const kept = items.filter((item) => (perKind[item.kind] = (perKind[item.kind] || 0) + 1) <= ACTIVITY_PER_KIND);
+  return { items: kept, ...unseenCounts(kept), seenAt: stored.seenAt };
 }
 
 // { unseen, unseenByKind: { mention, reply, reaction, notice, keyword } }
@@ -1992,6 +2101,15 @@ function computeActivity(session) {
         const list = await activityList(session);
         entry.list = list;
         entry.at = Date.now();
+        if (entry.announceWhenDone) {
+          entry.announceWhenDone = false;
+          const counts = unseenCounts(list.items);
+          for (const one of sessions.values()) {
+            if (one.userId !== session.userId) continue;
+            one.activityReady = counts;
+            one.wake?.();
+          }
+        }
         return list;
       } finally {
         activityRelease();
@@ -2003,9 +2121,16 @@ function computeActivity(session) {
 }
 
 // The user's list: cached when fresh, otherwise computed (shared with any computation in progress).
-async function cachedActivity(session) {
+// preferOld: while a recount for this user is running (e.g. queued behind an @all mention), answer with the
+// previous list at once; the new counts reach the browser as an activity event. Only a user with no list waits.
+async function cachedActivity(session, { preferOld = false } = {}) {
   const entry = activityEntry(session.userId);
   if (entry.list && !entry.stale && Date.now() - entry.at < ACTIVITY_CACHE_MS) return entry.list;
+  if (preferOld && entry.list && (entry.running || entry.timer)) {
+    // A scheduled recount (timer) announces by itself; a running one is asked to announce when it ends.
+    if (entry.running) entry.announceWhenDone = true;
+    return entry.list;
+  }
   const list = await computeActivity(session);
   // Changed while it was being computed: once more.
   return entry.stale ? computeActivity(session) : list;
@@ -2047,7 +2172,7 @@ function seenInCache(userId, isSeen) {
 async function handleActivity(session, params) {
   const kind = params.get("kind") || "all";
   if (kind !== "all" && !ACTIVITY_KINDS.includes(kind)) throw httpError(400, "알림 종류를 확인하세요.", "activity");
-  const { items, unseen, unseenByKind } = await cachedActivity(session);
+  const { items, unseen, unseenByKind } = await cachedActivity(session, { preferOld: true });
   let list = kind === "all" ? items : items.filter((item) => item.kind === kind);
   const before = params.get("before");
   if (before) {
@@ -2072,7 +2197,7 @@ async function markActivitySeen(session, body) {
   let at;
   if (body.upTo === "all") at = Math.floor(Date.now() / 1000);
   else {
-    const found = typeof body.upTo === "string" ? (await cachedActivity(session)).items.find((item) => item.id === body.upTo) : null;
+    const found = typeof body.upTo === "string" ? (await cachedActivity(session, { preferOld: true })).items.find((item) => item.id === body.upTo) : null;
     if (!found) throw httpError(400, "확인할 알림을 찾지 못했습니다.", "activity");
     at = found.at;
   }
@@ -2181,6 +2306,11 @@ async function handleEvents(session, signal) {
   for (const event of events) {
     if (Number.isInteger(event.id) && event.id > maxId) maxId = event.id;
     if (event.type === "user_status" && Number.isInteger(event.user_id)) mergeUserStatus(event.user_id, event);
+    // P4 K1: an edited, recalled or deleted message may add or drop a keyword hit.
+    if (event.type === "update_message" || event.type === "delete_message") {
+      invalidateKeywordSearch(session.userId);
+      invalidateActivity(session.userId);
+    }
     if (event.type === "typing") {
       const entry = await typingEntry(session, event);
       if (entry) typing.push(entry);
@@ -2190,7 +2320,10 @@ async function handleEvents(session, signal) {
       const normalized = normalize(event.message, session, event.flags);
       if (normalized) messages.push(normalized);
       // N6: a mention or keyword from someone else is new activity.
-      if (normalized && normalized.senderId !== session.userId && (normalized.mentionedMe || normalized.alerted)) markActivityChanged(session.userId);
+      if (normalized && normalized.senderId !== session.userId && (normalized.mentionedMe || normalized.alerted)) {
+        if (normalized.alerted) invalidateKeywordSearch(session.userId);
+        markActivityChanged(session.userId);
+      }
       const pending = normalized?.kind === "dm" ? pendingNoteRecord(event.message) : null;
       if (pending) inFlight.push(pending);
     }
@@ -2217,7 +2350,15 @@ function zulipFailure(result, fallback) {
   if (result.status === 401) return httpError(401, "", "auth");
   const message = typeof result.json?.msg === "string" ? result.json.msg : "";
   console.error("[sangsang] zulip refused", result.status, result.json?.code || "", message.slice(0, 200));
-  return httpError(502, fallback, "zulip");
+  // P4 K3: staff see only the Korean fallback; the admin API adds Zulip's own text (withZulipText).
+  return Object.assign(httpError(502, fallback, "zulip"), { zulipMessage: message.replace(/\s+/g, " ").trim().slice(0, 200) });
+}
+
+// P4 K3 (admin API only): "대체 문구 (Zulip: 원문)" for an error Zulip gave and we do not recognise.
+// Returns a new error object: the original may be shared (e.g. one Zulip failure for many waiting requests).
+function withZulipText(error) {
+  if (!error?.zulipMessage || !error.publicMessage) return error;
+  return Object.assign(new Error(error.message), error, { publicMessage: `${error.publicMessage} (Zulip: ${error.zulipMessage})`, zulipMessage: null });
 }
 
 function groupFromSubscription(sub) {
@@ -2622,26 +2763,46 @@ async function patchPrefs(session, body) {
 }
 
 // ---- N4 keywords = Zulip alert words ----
+// ---- P4 K1 keywords: keywords.json (Zulip alert words are read once, to migrate, and never written) ----
+const keywordLoads = new Map(); // userId -> promise (one load per user at a time)
+const keywordLoadFailedAt = new Map(); // userId -> ms of the last failed load
+
+// The user's keywords in userKeywords. The first time a user has no entry, the first KEYWORD_LIMIT of their
+// Zulip alert words become it. A failure leaves no keywords for now (tried again on the next request).
+function ensureKeywords(session) {
+  if (userKeywords.has(session.userId)) return Promise.resolve(userKeywords.get(session.userId));
+  if (!keywordLoads.has(session.userId)) {
+    const load = (async () => {
+      let list = await keywordStore.get(session.userId);
+      if (!list) {
+        const result = await zulip("GET", "/api/v1/users/me/alert_words", { auth: basic(session) });
+        if (result.json?.result !== "success" || !Array.isArray(result.json.alert_words)) throw zulipFailure(result, "키워드를 읽지 못했습니다.");
+        const seen = new Set();
+        const migrated = result.json.alert_words.map(cleanKeyword)
+          .filter((word) => word && !seen.has(word.toLowerCase()) && seen.add(word.toLowerCase()))
+          .slice(0, KEYWORD_LIMIT);
+        list = await keywordStore.init(session.userId, migrated);
+      }
+      userKeywords.set(session.userId, list);
+      return list;
+    })().finally(() => keywordLoads.delete(session.userId));
+    keywordLoads.set(session.userId, load);
+  }
+  return keywordLoads.get(session.userId);
+}
+
 async function listKeywords(session) {
-  const result = await zulip("GET", "/api/v1/users/me/alert_words", { auth: basic(session) });
-  if (result.json?.result !== "success" || !Array.isArray(result.json.alert_words)) throw zulipFailure(result, "키워드를 읽지 못했습니다.");
-  return result.json.alert_words;
+  return [...(await ensureKeywords(session))];
 }
 
 async function changeKeyword(session, method, value) {
-  const word = cleanKeyword(value);
-  if (!word) throw httpError(400, KEYWORD_ERRORS.invalid, "keyword");
-  const current = await listKeywords(session);
-  const existing = current.find((one) => one.toLowerCase() === word.toLowerCase());
-  if (method === "POST" && existing) return { keywords: current };
-  if (method === "DELETE" && !existing) return { keywords: current };
-  if (method === "POST" && current.length >= KEYWORD_MAX) throw httpError(400, KEYWORD_ERRORS.full, "keyword");
-  const form = { alert_words: JSON.stringify([method === "POST" ? word : existing]) };
-  const result = method === "POST"
-    ? await zulip("POST", "/api/v1/users/me/alert_words", { auth: basic(session), form })
-    : await zulip("DELETE", `/api/v1/users/me/alert_words?${new URLSearchParams(form)}`, { auth: basic(session) });
-  if (result.json?.result !== "success" || !Array.isArray(result.json.alert_words)) throw zulipFailure(result, "키워드를 바꾸지 못했습니다.");
-  return { keywords: result.json.alert_words };
+  await ensureKeywords(session);
+  const result = await keywordStore.apply(session.userId, (list) => changeKeywordList(list, method, cleanKeyword(value), KEYWORD_ERRORS));
+  if (!result.list) throw httpError(result.status || 400, result.error || KEYWORD_ERRORS.invalid, "keyword");
+  userKeywords.set(session.userId, result.list);
+  invalidateKeywordSearch(session.userId);
+  markActivityChanged(session.userId); // the badge follows the new keywords
+  return { keywords: [...result.list] };
 }
 
 // ---- P4 privacy = Zulip personal settings ----
@@ -3150,7 +3311,7 @@ async function deptSync(session, { dryRun = false } = {}) {
         await applyDeptItem(session, item, adminsGroupId);
       } catch (error) {
         if (error.status === 401) throw error;
-        Object.assign(item, { action: "error", error: error.publicMessage || upstreamMessage(error) });
+        Object.assign(item, { action: "error", error: withZulipText(error).publicMessage || upstreamMessage(error) });
       }
     }
   }
@@ -3337,6 +3498,8 @@ async function handleNoteMessages(session) {
     const other = Array.isArray(people) ? people.find((person) => person.id !== session.userId) : null;
     messages.push({
       ...normalized,
+      alerted: false, // P4 K1: notes are not keyword alerts
+      alertedWords: [],
       note: true,
       direction: note.senderId === session.userId ? "sent" : "received",
       counterpartName: other?.full_name || normalized.senderName,
@@ -3418,6 +3581,22 @@ async function onRequest(request, response) {
       }
     }
 
+    // P4 K1: the user's keywords are in memory before messages are normalized (once per user).
+    // Not for sign-in / session / logout requests; a failure (429 included) only postpones it (30 s).
+    if (url.pathname.startsWith("/api/") && !/^\/api\/(login|logout|session)(\/|$)/.test(url.pathname)) {
+      const keyed = sessionFrom(request);
+      const failedAt = keywordLoadFailedAt.get(keyed?.userId) || 0;
+      if (keyed && !userKeywords.has(keyed.userId) && Date.now() - failedAt >= 30 * 1000) {
+        try {
+          await ensureKeywords(keyed);
+          keywordLoadFailedAt.delete(keyed.userId);
+        } catch (error) {
+          keywordLoadFailedAt.set(keyed.userId, Date.now());
+          console.error(`[sangsang] 키워드를 읽지 못했습니다(30초 뒤 다시) (${error.code || error.status || error.message}).`);
+        }
+      }
+    }
+
     // C4: the browser reports its lock screen; the server then refuses everything but unlock (above).
     if (request.method === "POST" && url.pathname === "/api/session/lock") {
       if (!sameOrigin(request)) {
@@ -3446,7 +3625,23 @@ async function onRequest(request, response) {
         sendJson(response, 401, { error: "로그인이 필요합니다." });
         return;
       }
-      sendJson(response, 200, await handleAdmin(request, response, session, url));
+      try {
+        sendJson(response, 200, await handleAdmin(request, response, session, url));
+      } catch (error) {
+        throw withZulipText(error);
+      }
+      return;
+    }
+
+    // P4 S1: development-only PDF viewer test (only against the development Zulip, signed in).
+    // Needs both: the development Zulip and DEV_TOOLS=1 in the environment (otherwise the path is unknown: 404).
+    if (request.method === "GET" && url.pathname === "/api/dev/pdf-test" && zulipUrl.hostname === DEV_ZULIP_HOST && process.env.DEV_TOOLS === "1") {
+      if (!sessionFrom(request)) {
+        sendJson(response, 401, { error: "로그인이 필요합니다." });
+        return;
+      }
+      const { sendPdfTest } = await import("./dev/pdf-test.mjs");
+      sendPdfTest(response, url.searchParams.get("mode"));
       return;
     }
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="base-v2.css">
 <link rel="stylesheet" href="base-v3.css">
 <link rel="stylesheet" href="base-v4.css">
+<link rel="stylesheet" href="base-v5.css">
 <style>
 .adm{height:calc(100vh - 46px);min-height:600px;display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:60px minmax(0,1fr);background:var(--bg)}
 .top{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 20px;background:linear-gradient(90deg,var(--navy-700),var(--navy-900));color:#fff}
@@ -57,7 +58,7 @@ code{font-family:Consolas,"D2Coding",monospace;font-size:12.5px;color:var(--ink-
 .ra .txt-btn.danger{color:var(--danger-600)} .ra .txt-btn.danger:hover{background:var(--danger-50)}
 .pager{display:flex;align-items:center;justify-content:center;gap:4px;padding:12px}
 .pager button{min-width:32px;height:32px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink-2)}
-.pager button[aria-current]{background:var(--ink);color:#fff}
+.pager button[aria-current]{background:var(--ink);color:var(--panel)}
 
 /* 직원 추가·수정 패널 */
 .drawer{position:fixed;top:0;right:0;bottom:46px;width:440px;max-width:100%;background:var(--panel);box-shadow:-18px 0 48px rgba(16,40,64,.18);display:none;flex-direction:column;z-index:50}
@@ -120,9 +121,156 @@ body[data-s=policyon] .pol-off{display:none}
 body:not([data-s=policyerr]) .pol-err{display:none}
 body[data-s=policyerr] .ext-add .inp{border-color:var(--danger-500);box-shadow:0 0 0 3px var(--danger-50)}
 
+/* O1: 조직 (v5) */
+.orgedit{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+.orgedit .panel{overflow:hidden}
+.ptitle{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line-2)}
+.ptitle h3{margin:0;font-size:15px;font-weight:800}
+.ptitle small{font-size:12px;color:var(--ink-3)}
+.ptitle .btn{margin-left:auto}
+.orgedit .otree{max-height:520px;padding:8px}
+.orow .busy{font-size:10.5px;font-weight:700;color:var(--sun-700);background:var(--sun-100);border-radius:4px;padding:1px 5px;margin-left:6px}
+.ddetail{padding:6px 20px 18px}
+.ddetail .hd{display:flex;align-items:flex-start;gap:12px;padding:12px 0 8px}
+.ddetail .hd h3{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}
+.ddetail .hd .crumb{margin-top:3px}
+.ddetail .hd .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.kvs{display:grid;grid-template-columns:110px minmax(0,1fr);border-top:1px solid var(--line-2)}
+.kvs dt,.kvs dd{margin:0;padding:12px 0;border-bottom:1px solid var(--line-2);font-size:13.5px;display:flex;align-items:center;gap:8px;min-height:52px}
+.kvs dt{color:var(--ink-3);font-weight:600}
+.kvs dd{font-weight:600;flex-wrap:wrap}
+.kvs dd .txt-btn{margin-left:auto}
+.ordr{display:inline-flex;gap:2px;margin-left:auto}
+.ordr .icon-btn{width:30px;height:30px;border:1px solid var(--line)}
+.ordr .icon-btn svg.i{width:16px;height:16px}
+.ordr .icon-btn:disabled{opacity:.4;cursor:default}
+.subs{display:flex;gap:6px;flex-wrap:wrap}
+.subs span{height:24px;padding:0 8px;border-radius:6px;background:var(--bg);font-size:12.5px;line-height:24px}
+.delrow{display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px 14px;border-radius:12px;border:1px dashed var(--line)}
+.delrow p{margin:0;flex:1;font-size:12.5px;color:var(--ink-3);line-height:1.5;word-break:keep-all}
+.delrow .btn:disabled{opacity:.45;cursor:default}
+.posl{padding:8px 16px 16px}
+.pos{display:grid;grid-template-columns:20px 26px minmax(0,1fr) auto;gap:8px;align-items:center;height:42px;padding:0 6px;border-radius:10px}
+.pos:hover{background:var(--bg)}
+.pos .grip{color:var(--ink-3);cursor:grab}
+.pos .grip svg.i{width:16px;height:16px}
+.pos .no{font-size:12px;font-weight:700;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums}
+.pos b{font-size:14px;font-weight:600}
+.pos .ordr .icon-btn{width:28px;height:28px}
+.pos .rm{width:28px;height:28px;color:var(--ink-3)}
+.pos .rm:hover{color:var(--danger-600);background:var(--danger-50)}
+.pos-add{display:flex;gap:8px;margin-top:8px}
+.pos-add .inp{flex:1}
+.posl .note{font-size:12px;color:var(--ink-3);margin-top:8px;line-height:1.5}
+/* 이름 바꾸기 진행 띠 */
+.renban{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:16px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow-1)}
+.renban .ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--sun-100);color:var(--sun-700);flex:none}
+.renban .ic .spin{border-color:var(--sun-100);border-top-color:var(--sun-700);width:18px;height:18px}
+.renban .tx{flex:1;min-width:0}
+.renban b{display:block;font-size:14px}
+.renban small{display:block;font-size:12.5px;color:var(--ink-3);margin-top:2px;word-break:keep-all}
+.renban .bar{height:6px;border-radius:3px;margin-top:8px;max-width:420px}
+.renban .bar i{background:var(--sun-500)}
+.renban .num{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.renban.done .ic{background:var(--danger-50);color:var(--danger-600)}
+.renban .fails{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.renban .fails span{height:22px;padding:0 7px;border-radius:6px;background:var(--danger-50);color:var(--danger-600);font-size:12px;font-weight:700;line-height:22px}
+/* 대화상자 */
+.pv{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.pv .row{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;padding:12px 14px;align-items:start}
+.pv .row + .row{border-top:1px solid var(--line-2)}
+.pv .row svg.i{width:20px;height:20px;color:var(--teal-700)}
+.pv .row.bad svg.i{color:var(--danger-600)}
+.pv .row b{display:block;font-size:13.5px}
+.pv .row small{display:block;font-size:12.5px;color:var(--ink-3);line-height:1.5;margin-top:2px;word-break:keep-all}
+.pv .row.bad b{color:var(--danger-600)}
+.pv .arrow{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.pv .arrow s{color:var(--ink-3);font-weight:500}
+.pick{border:1px solid var(--line);border-radius:12px;max-height:300px;overflow:auto;padding:6px}
+.pick label{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 10px 4px calc(10px + var(--lv,0)*18px);border-radius:9px;font-size:13.5px;font-weight:600;cursor:pointer}
+.pick label:hover{background:var(--bg)}
+.pick label.dis{cursor:default;color:var(--ink-3);font-weight:500}
+.pick label.dis:hover{background:none}
+.pick label small{margin-left:auto;font-size:11.5px;color:var(--ink-3);font-weight:500;white-space:nowrap}
+.pick input,.field .pick input{appearance:none;padding:0;width:18px;height:18px;border-radius:50%;border:1.8px solid var(--control-line);margin:0;flex:none;background:var(--panel)}
+.pick input:checked,.field .pick input:checked{border:5px solid var(--teal-600)}
+.pick input:disabled{opacity:.4}
+.pick label.cur{background:var(--teal-50)}
+/* 직원 편집: 부서 고르기 */
+.dpick{position:relative}
+.dpick .cbx{width:100%;height:42px;padding:0 36px 0 14px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--panel);text-align:left;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.dpick .cbx small{color:var(--ink-3);font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.dpick .cbx::after{content:"";position:absolute;right:14px;top:17px;width:7px;height:7px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg)}
+.dpick .cbx[aria-expanded=true]{border-color:var(--teal-500);box-shadow:0 0 0 3px var(--teal-100)}
+.dpop{position:absolute;left:0;min-width:300px;max-width:calc(100vw - 32px);top:calc(100% + 6px);z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-3);padding:8px;display:none}
+.dpop .search{margin:0 0 6px;height:36px}
+.dpop .pick{border:0;padding:0;max-height:240px}
+body[data-s=adddept] .dpop{display:block}
+.field .dpop .search{display:flex;margin:0 0 6px;font-size:13.5px;font-weight:500;color:var(--ink-3)}
+.field .dpop .search input{height:auto;padding:0;border:0;border-radius:0;background:none;box-shadow:none;width:auto}
+.field .dpop .pick label{display:flex;margin:0;font-size:13.5px;font-weight:600;color:var(--ink)}
+.field .dpop .pick label.dis{color:var(--ink-3);font-weight:500}
+.scrim .dialog{max-width:calc(100vw - 24px)}
+.lockline{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--sun-100);color:var(--sun-700);font-size:12.5px;font-weight:600;line-height:1.5;word-break:keep-all}
+.lockline svg.i{width:16px;height:16px;flex:none;margin-top:1px}
+body:not([data-s=synclock]) .lockline{display:none}
+body[data-s=synclock] .sumcard .btn.primary{background:#c5d3d8;cursor:default;pointer-events:none}
+[data-theme=dark] body[data-s=synclock] .sumcard .btn.primary{background:#34404c;color:#7d8895}
+/* 어두운 테마: 관리 화면에 직접 쓴 색 */
+[data-theme=dark] .top{background:linear-gradient(90deg,#0e2a4c,#081a30)}
+[data-theme=dark] th{background:var(--sub-bg)}
+[data-theme=dark] tr:hover td{background:var(--bg)}
+[data-theme=dark] select,[data-theme=dark] .filters input[type=date]{background:var(--panel)}
+[data-theme=dark] .info.warn{color:var(--sun-700)}
+/* 좁은 화면: 왼쪽 메뉴를 위쪽 가로 탭으로, 조직 화면은 한 줄로 쌓는다 */
+@media (max-width:900px){
+  .adm{grid-template-columns:minmax(0,1fr);grid-template-rows:56px auto minmax(0,1fr);height:auto;min-height:calc(100vh - 46px)}
+  .top{padding:0 12px;gap:8px}
+  .top .who{display:none}
+  .top a{padding:0 10px;font-size:12px}
+  .side{flex-direction:row;overflow-x:auto;padding:8px;gap:4px;border-right:0;border-bottom:1px solid var(--line)}
+  .side .nav{flex:none;height:38px;font-size:13px}
+  .side .nav .n,.side .note{display:none}
+  .main{padding:16px 12px 70px}
+  .ph{flex-wrap:wrap}
+  .ph .acts{margin-left:0}
+  .orgedit{grid-template-columns:minmax(0,1fr)}
+  .orgedit .otree{max-height:300px}
+  .ddetail{padding:4px 14px 14px}
+  .ddetail .hd{flex-wrap:wrap}
+  .ddetail .hd .acts{margin-left:0;justify-content:flex-start}
+  .kvs{grid-template-columns:84px minmax(0,1fr)}
+  .renban{flex-wrap:wrap}
+  .drawer{width:100%}
+  .scrim{padding:12px}
+}
+
 /* 화면 전환 */
 .view{display:none}
 body[data-s^=policy] #vPolicy{display:block}
+body[data-s^=org] #vOrg{display:block}
+.ren-new,.ren-only,.ren-prog,.ren-done{display:none}
+body[data-s=orgprogress] .ren-new,body[data-s=orgdone] .ren-new{display:inline}
+body[data-s=orgprogress] .ren-old,body[data-s=orgdone] .ren-old{display:none}
+body[data-s=orgprogress] .ren-only{display:inline-flex}
+body[data-s=orgprogress] .ren-free{display:none}
+body[data-s=orgprogress] .ren-prog,body[data-s=orgdone] .ren-done{display:flex}
+body:not([data-s=orgadderr]) .add-err{display:none}
+body[data-s=orgadderr] #oAdd #on{border-color:var(--danger-500);box-shadow:0 0 0 3px var(--danger-50)}
+body:not([data-s=orgconflict]) .cf-only{display:none}
+body[data-s=orgconflict] .cf-hide{display:none}
+body[data-s=synclock] #vDept{display:block}
+body[data-s^=snip] #vSnip{display:block}
+body[data-s=snipadd] #sEdit,body[data-s=snipedit] #sEdit,body[data-s=snipdel] #sDel{display:grid}
+body:not([data-s=snipadd]) .se-add,body:not([data-s=snipedit]) .se-edit{display:none}
+.sniptbl td.sb{color:var(--ink-2);font-size:13px;max-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sniptbl td.mut{color:var(--ink-3);font-size:12.5px;white-space:nowrap}
+.sniptbl td.ra{text-align:right;white-space:nowrap}
+#seBo{min-height:120px}
+@media (max-width:900px){.sniptbl th:nth-child(2),.sniptbl td:nth-child(2),.sniptbl th:nth-child(3),.sniptbl td:nth-child(3){display:none}.sniptbl th:first-child{width:auto!important}}
+body[data-s=orgadd] #oAdd, body[data-s=orgadderr] #oAdd, body[data-s=orgmove] #oMove, body[data-s=orgdel] #oDel, body[data-s=orgrename] #oRen, body[data-s=orgconflict] #oRen{display:grid}
+body[data-s=adddept] #addDrawer{display:flex}
+body[data-s=adddept] #vUsers{display:block}
 body[data-s=users] #vUsers, body[data-s=add] #vUsers, body[data-s=deact] #vUsers, body[data-s=pw] #vUsers{display:block}
 body[data-s=dept] #vDept, body[data-s=synced] #vDept{display:block}
 body[data-s=audit] #vAudit{display:block}
@@ -147,6 +295,8 @@ body[data-s=synced] .pending{display:none}
     <button class="nav" data-go="dept" id="nDept"><svg class="i" viewBox="0 0 24 24"><path d="M5 20V6.5L12 3l7 3.5V20M3 20h18"/><path d="M9 9h1M14 9h1M9 12.5h1M14 12.5h1M10.5 20v-3.5h3V20"/></svg>부서 대화방<span class="n">2</span></button>
     <button class="nav" data-go="audit" id="nAudit"><svg class="i" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5Z"/><path d="M14 3.5V8h4M9.5 12h5M9.5 15.5h5"/></svg>감사 로그</button>
     <button class="nav" data-go="policy" id="nPolicy"><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6Z"/><path d="M9.5 11.5h5M9.5 14.5h3.5"/></svg>정책</button>
+    <button class="nav" data-go="org" id="nOrg"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="4.5" rx="1.2"/><rect x="3" y="16" width="6" height="4.5" rx="1.2"/><rect x="15" y="16" width="6" height="4.5" rx="1.2"/><path d="M12 8v4M6 16v-1.5A2.5 2.5 0 0 1 8.5 12h7a2.5 2.5 0 0 1 2.5 2.5V16"/></svg>조직<span class="n">22</span></button>
+    <button class="nav" data-go="snippets" id="nSnip"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg>상용구<span class="n">12</span></button>
     <div class="note">관리 화면의 모든 변경은 감사 로그에 남습니다.<br>메시지 내용과 비밀번호는 남기지 않습니다.</div>
   </nav>
 
@@ -198,6 +348,7 @@ body[data-s=synced] .pending{display:none}
           <h3>부서방 동기화</h3>
           <p>마지막 동기화: 11월 16일 오후 6:12 (윤성호)<br>부서방은 직원이 나가거나 이름을 바꿀 수 없습니다. 대화 기록은 지워지지 않습니다.</p>
           <button class="btn primary" data-go="synced"><svg class="i" viewBox="0 0 24 24"><path d="M19 8.5A7.5 7.5 0 0 0 5.6 7M5 15.5A7.5 7.5 0 0 0 18.4 17"/><path d="M5 3.5V7h3.5M19 20.5V17h-3.5"/></svg>지금 동기화</button>
+          <div class="lockline" role="status"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>부서 이름 변경 진행 중(주민복지과 → 복지정책과, 6/9명)이라 동기화할 수 없습니다. 끝나면 다시 누르세요.</span></div>
           <div class="result" role="status">
             <b>동기화를 마쳤습니다 · 오전 11:42</b>
             <dl><dt>새로 만든 대화방</dt><dd>1개</dd><dt>추가한 인원</dt><dd>3명</dd><dt>뺀 인원</dt><dd>1명</dd></dl>
@@ -265,15 +416,188 @@ body[data-s=synced] .pending{display:none}
           </div>
         </div>
 
+        <!-- v5 F1·E1: 전달·내보내기 허용 (기본 켬) -->
         <div class="panel">
           <div class="sgroup">
-            <h4>업로드 최대 크기 <span class="policy"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>읽기 전용</span></h4>
+            <h4>기록·공유</h4>
+            <div class="srow"><span class="lb"><b>메시지 전달 허용</b><small>끄면 직원의 말풍선 메뉴에서 "전달"이 사라지고, 서버도 전달 요청을 막습니다. 전달 기록(원문 번호·받는 곳 수)은 감사 로그에 남습니다.</small></span>
+              <button class="toggle" role="switch" aria-checked="true" aria-label="메시지 전달 허용"></button></div>
+            <div class="srow"><span class="lb"><b>대화 내보내기 허용</b><small>끄면 대화방 메뉴에서 "대화 내보내기"가 사라집니다. 전체 대화방은 켜져 있어도 관리자만 내보냅니다. 캡처 방지 빌드를 쓰는 기관은 끄기를 권합니다.</small></span>
+              <button class="toggle" role="switch" aria-checked="true" aria-label="대화 내보내기 허용"></button></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sgroup">
+            <h4>업로드 최대 크기<span class="policy"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>읽기 전용</span></h4>
             <div class="srow"><span class="lb"><span class="ro"><b>100MB</b><span style="font-size:13px;color:var(--ink-3)">파일 하나 기준</span></span><small>서버 설정(MAX_UPLOAD_MB)에서 바꿉니다. 바꾸려면 시스템 담당자에게 요청하세요.</small></span></div>
           </div>
         </div>
       </div>
     </section>
+
+    <!-- C2: 기관 공용 상용구 (v5) -->
+    <section class="view" id="vSnip">
+      <div class="ph">
+        <div><h1>상용구</h1><p>모든 직원이 / 목록에서 쓰는 기관 공용 문구입니다. 직원은 읽기만 합니다. 바꾸면 바로 적용되고 감사 로그(admin_snippet_*)에 남습니다.</p></div>
+        <div class="acts"><button class="btn primary" data-go="snipadd"><svg class="i" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>상용구 추가</button></div>
+      </div>
+      <div class="panel">
+        <div class="filters">
+          <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg><input type="search" placeholder="제목, 본문 찾기"></label>
+          <span class="cnt">12/100개</span>
+        </div>
+        <table class="sniptbl">
+          <thead><tr><th style="width:24%">제목</th><th>본문</th><th style="width:150px">마지막 변경</th><th style="text-align:right;width:120px">관리</th></tr></thead>
+          <tbody>
+            <tr><td><b>개인정보 안내문</b></td><td class="sb">이 대화에는 개인정보가 포함될 수 있습니다. 업무 목적 외로 저장하거나 다른 사람에게 보내지 마세요.</td><td class="mut">윤성호 · 12월 1일</td><td class="ra"><button class="txt-btn" data-go="snipedit">수정</button><button class="txt-btn" style="color:var(--danger-600)" data-go="snipdel">삭제</button></td></tr>
+            <tr><td><b>보도자료 배포 안내</b></td><td class="sb">보도자료는 배포 시각 전까지 외부에 공유하지 마세요. 배포 시각: {날짜} 오후 2시</td><td class="mut">윤성호 · 11월 28일</td><td class="ra"><button class="txt-btn" data-go="snipedit">수정</button><button class="txt-btn" style="color:var(--danger-600)" data-go="snipdel">삭제</button></td></tr>
+            <tr><td><b>민원 접수 안내</b></td><td class="sb">민원은 접수 후 7일 안에 답변드립니다. 담당: {이름}</td><td class="mut">한지수 · 11월 20일</td><td class="ra"><button class="txt-btn" data-go="snipedit">수정</button><button class="txt-btn" style="color:var(--danger-600)" data-go="snipdel">삭제</button></td></tr>
+            <tr><td><b>회의실 예약 방법</b></td><td class="sb">회의실은 행정지원과 공용 일정에서 예약합니다. 하루 전까지 신청해 주세요.</td><td class="mut">한지수 · 11월 12일</td><td class="ra"><button class="txt-btn" data-go="snipedit">수정</button><button class="txt-btn" style="color:var(--danger-600)" data-go="snipdel">삭제</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- O1: 조직 (v5) — 부서 트리 편집 · 직위 순서 · 이름 바꾸기 -->
+    <section class="view" id="vOrg">
+      <div class="ph"><div><h1>조직</h1><p>부서 트리와 직위 순서를 관리합니다. 바꾸면 바로 저장되고 감사 로그(<code>admin_org_*</code>)에 남습니다.</p></div>
+        <div class="acts"><button class="btn primary" data-go="orgadd"><svg class="i" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>부서 추가</button></div></div>
+
+      <!-- 이름 바꾸기 진행 중 -->
+      <div class="renban ren-prog" role="status">
+        <span class="ic"><span class="spin"></span></span>
+        <div class="tx"><b>주민복지과 → 복지정책과 이름 바꾸는 중</b><small>부서방 이름 바꿈 완료 · 직원 프로필을 천천히 바꾸고 있습니다(분당 120명 이하). 끝날 때까지 부서방 동기화를 할 수 없습니다.</small>
+          <div class="bar" role="progressbar" aria-valuenow="6" aria-valuemin="0" aria-valuemax="9" aria-label="직원 프로필 9명 중 6명"><i style="width:67%"></i></div></div>
+        <span class="num">6 / 9명</span>
+      </div>
+      <!-- 끝났지만 실패가 있음 -->
+      <div class="renban done ren-done" role="status">
+        <span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.5"/></svg></span>
+        <div class="tx"><b>이름을 바꿨지만 1명은 바꾸지 못했습니다</b><small>복지정책과 · 성공 8명, 실패 1명. 실패한 직원은 조직도에서 "미지정"에 보입니다. 다시 시도하면 실패한 직원만 바꿉니다.</small>
+          <div class="fails"><span>배수진 주무관</span></div></div>
+        <button class="btn primary sm">다시 시도</button>
+      </div>
+
+      <div class="orgedit">
+        <div class="panel">
+          <div class="ptitle"><h3>부서</h3><small>22개 · 최대 5단계</small></div>
+          <ul class="otree" role="tree" aria-label="부서 편집">
+            <li role="treeitem" aria-level="1"><button class="orow" style="--lv:0"><span class="tw leaf"></span><span class="nm">군수실</span><span class="cnt">3</span></button></li>
+            <li role="treeitem" aria-level="1" aria-expanded="false"><button class="orow" style="--lv:0"><span class="tw"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span><span class="nm">기획감사실</span><span class="cnt">12</span></button></li>
+            <li role="treeitem" aria-level="1" aria-expanded="false"><button class="orow" style="--lv:0"><span class="tw"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span><span class="nm">홍보실</span><span class="cnt">7</span></button></li>
+            <li role="treeitem" aria-level="1" aria-expanded="true"><button class="orow" style="--lv:0"><span class="tw"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span><span class="nm">행정복지국</span><span class="cnt">35</span></button>
+              <ul role="group">
+                <li role="treeitem" aria-level="2" aria-expanded="false"><button class="orow" style="--lv:1"><span class="tw"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span><span class="nm">자치행정과</span><span class="cnt">12</span></button></li>
+                <li role="treeitem" aria-level="2" aria-selected="true"><button class="orow" style="--lv:1" aria-current="true"><span class="tw leaf"></span><span class="nm"><span class="ren-old">주민복지과</span><span class="ren-new">복지정책과</span><span class="busy ren-only">변경 중</span></span><span class="cnt">9</span></button></li>
+                <li role="treeitem" aria-level="2" aria-expanded="false"><button class="orow" style="--lv:1"><span class="tw"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span><span class="nm">문화체육과</span><span class="cnt">13</span></button></li>
+              </ul></li>
+            <li role="treeitem" aria-level="1" aria-expanded="false"><button class="orow" style="--lv:0"><span class="tw"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span><span class="nm">농업기술센터</span><span class="cnt">13</span></button></li>
+            <li class="sep" role="none"></li>
+            <li role="treeitem" aria-level="1"><button class="orow unassigned" style="--lv:0"><span class="tw"><svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.5"/></svg></span><span class="nm">미지정</span><span class="cnt">2</span></button></li>
+          </ul>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <div class="panel ddetail">
+            <div class="hd">
+              <div><h3><span class="ren-old">주민복지과</span><span class="ren-new">복지정책과</span></h3><div class="crumb">음성군청 › 행정복지국 › <b style="color:var(--ink-2)"><span class="ren-old">주민복지과</span><span class="ren-new">복지정책과</span></b></div></div>
+              <div class="acts">
+                <button class="btn line sm ren-free" data-go="orgrename">이름 바꾸기…</button>
+                <button class="btn line sm ren-only" disabled style="opacity:.45;cursor:default" title="이름 변경 진행 중">이름 바꾸기…</button>
+                <button class="btn line sm" data-go="orgmove">옮기기…</button>
+                <button class="btn line sm" data-go="orgadd">하위 부서 추가</button>
+              </div>
+            </div>
+            <dl class="kvs">
+              <dt>상위 부서</dt><dd>행정복지국<button class="txt-btn" data-go="orgmove">바꾸기</button></dd>
+              <dt>순서</dt><dd>행정복지국 안에서 2번째 / 3개<span class="ordr"><button class="icon-btn" aria-label="위로"><svg class="i" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></svg></button><button class="icon-btn" aria-label="아래로"><svg class="i" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg></button></span></dd>
+              <dt>인원</dt><dd>직속 9명 · 하위 부서 없음</dd>
+              <dt>부서방</dt><dd><span class="av dept xs" style="width:24px;height:24px;border-radius:8px"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M5 20V6.5L12 3l7 3.5V20M3 20h18"/></svg></span>"<span class="ren-old">주민복지과</span><span class="ren-new">복지정책과</span>" 대화방 · 9명</dd>
+            </dl>
+            <div class="delrow"><p><b style="color:var(--ink-2)">삭제할 수 없습니다.</b> 직원 9명이 있습니다. 직원을 다른 부서로 옮기고 하위 부서를 정리하면 삭제할 수 있습니다.</p><button class="btn line sm danger" disabled>부서 삭제</button></div>
+          </div>
+
+          <div class="panel">
+            <div class="ptitle"><h3>직위 순서</h3><small>부서원 목록을 이 순서로 보여 줍니다</small></div>
+            <div class="posl">
+              <div class="pos"><span class="grip"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></svg></span><span class="no">1</span><b>국장</b><span class="ordr"><button class="icon-btn" disabled aria-label="국장 위로"><svg class="i" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></svg></button><button class="icon-btn" aria-label="국장 아래로"><svg class="i" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg></button><button class="icon-btn rm" aria-label="국장 빼기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
+              <div class="pos"><span class="grip"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></svg></span><span class="no">2</span><b>실장</b><span class="ordr"><button class="icon-btn" aria-label="실장 위로"><svg class="i" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></svg></button><button class="icon-btn" aria-label="실장 아래로"><svg class="i" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg></button><button class="icon-btn rm" aria-label="실장 빼기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
+              <div class="pos"><span class="grip"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></svg></span><span class="no">3</span><b>과장</b><span class="ordr"><button class="icon-btn" aria-label="과장 위로"><svg class="i" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></svg></button><button class="icon-btn" aria-label="과장 아래로"><svg class="i" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg></button><button class="icon-btn rm" aria-label="과장 빼기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
+              <div class="pos"><span class="grip"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></svg></span><span class="no">4</span><b>팀장</b><span class="ordr"><button class="icon-btn" aria-label="팀장 위로"><svg class="i" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></svg></button><button class="icon-btn" aria-label="팀장 아래로"><svg class="i" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg></button><button class="icon-btn rm" aria-label="팀장 빼기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
+              <div class="pos"><span class="grip"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></svg></span><span class="no">5</span><b>주무관</b><span class="ordr"><button class="icon-btn" aria-label="주무관 위로"><svg class="i" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></svg></button><button class="icon-btn" disabled aria-label="주무관 아래로"><svg class="i" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg></button><button class="icon-btn rm" aria-label="주무관 빼기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span></div>
+              <div class="pos-add"><input class="inp" placeholder="직위 추가 (1~20자)" aria-label="새 직위"><button class="btn line sm">추가</button></div>
+              <p class="note">목록에 없는 직위(예: 기간제 근로자)는 맨 뒤에 가나다순으로 놓입니다. 최대 50개.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+</div>
+
+<!-- O1: 부서 추가 -->
+<div class="scrim" id="oAdd" style="position:fixed;inset:0 0 46px 0">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="oaT" style="width:460px">
+    <header><div><h2 id="oaT">부서 추가</h2><p>추가하면 직원 편집에서 고를 수 있습니다. 부서방은 다음 동기화 때 만들어집니다.</p></div><button class="icon-btn" aria-label="닫기" data-go="org"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="bd">
+      <div class="field"><label for="on">부서 이름</label><input id="on" value="복지정책팀"><div class="help">1~50자. 기관 전체에서 겹치지 않아야 합니다(띄어쓰기 앞뒤·대소문자 무시).</div>
+        <div class="err-line add-err"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.5"/></svg>같은 이름의 부서가 있습니다. (행정복지국 › 주민복지과 › 복지정책팀)</div></div>
+      <div class="field"><label for="op">상위 부서</label><select id="op" style="width:100%;height:42px;border-radius:var(--r-md)"><option>(맨 위 단계)</option><option>행정복지국</option><option selected>　행정복지국 › 주민복지과</option><option>　행정복지국 › 문화체육과</option><option>농업기술센터 › 농업지원과 › 원예특작팀 › 육묘장 (5단계라 고를 수 없음)</option></select><div class="help">5단계를 넘는 위치는 고를 수 없습니다.</div></div>
+    </div>
+    <footer><button class="btn ghost" data-go="org">취소</button><button class="btn primary" data-go="orgadderr">추가</button></footer>
+  </div>
+</div>
+
+<!-- O1: 옮기기 -->
+<div class="scrim" id="oMove" style="position:fixed;inset:0 0 46px 0">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="omT" style="width:480px">
+    <header><div><h2 id="omT">주민복지과 옮기기</h2><p>새 상위 부서를 고르세요. 부서 이름·부서방·직원 정보는 바뀌지 않습니다.</p></div><button class="icon-btn" aria-label="닫기" data-go="org"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="bd">
+      <div class="pick" role="radiogroup" aria-label="상위 부서">
+        <label style="--lv:0"><input type="radio" name="mv">(맨 위 단계)</label>
+        <label style="--lv:0"><input type="radio" name="mv">기획감사실</label>
+        <label style="--lv:0"><input type="radio" name="mv">홍보실</label>
+        <label style="--lv:0" class="cur"><input type="radio" name="mv" checked>행정복지국<small>지금 위치</small></label>
+        <label style="--lv:1"><input type="radio" name="mv">자치행정과</label>
+        <label style="--lv:1" class="dis"><input type="radio" name="mv" disabled>주민복지과<small>자기 자신</small></label>
+        <label style="--lv:1"><input type="radio" name="mv">문화체육과</label>
+        <label style="--lv:0"><input type="radio" name="mv">농업기술센터</label>
+        <label style="--lv:1"><input type="radio" name="mv">농업지원과</label>
+        <label style="--lv:2"><input type="radio" name="mv">원예특작팀</label>
+        <label style="--lv:3" class="dis"><input type="radio" name="mv" disabled>육묘장<small>옮기면 5단계를 넘음</small></label>
+      </div>
+      <div class="help" style="font-size:12px;color:var(--ink-3)">자기 자신과 하위 부서 아래로는 옮길 수 없습니다. 하위 부서도 함께 옮겨집니다.</div>
+    </div>
+    <footer><button class="btn ghost" data-go="org">취소</button><button class="btn primary" disabled>옮기기</button></footer>
+  </div>
+</div>
+
+<!-- O1: 이름 바꾸기 (미리 보기) -->
+<div class="scrim" id="oRen" style="position:fixed;inset:0 0 46px 0">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="orT" style="width:520px">
+    <header><div><h2 id="orT">주민복지과 이름 바꾸기</h2><p>부서방 이름과 직원 프로필 부서를 한 번에 바꿉니다. 되돌리려면 다시 이름을 바꿔야 합니다.</p></div><button class="icon-btn" aria-label="닫기" data-go="org"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="bd">
+      <div class="field"><label for="rn">새 이름</label><div style="display:flex;gap:8px"><input id="rn" value="복지정책과" style="flex:1"><button class="btn line sm" style="height:42px">다시 미리 보기</button></div></div>
+      <div class="pv" aria-live="polite">
+        <div class="row"><svg class="i" viewBox="0 0 24 24"><circle cx="9.5" cy="8.5" r="3"/><path d="M3.8 19c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8"/><circle cx="17" cy="9.5" r="2.2"/><path d="M15.8 14.4c2 .1 3.6 1.4 4.2 4"/></svg><div><b>직원 9명의 프로필 부서가 바뀝니다</b><small>분당 120명 이하로 천천히 바꿉니다. 9명이면 1분 안쪽입니다. 진행률은 이 화면 위쪽에 보입니다.</small></div></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24"><path d="M5 20V6.5L12 3l7 3.5V20M3 20h18"/><path d="M9 9h1M14 9h1M9 12.5h1M14 12.5h1M10.5 20v-3.5h3V20"/></svg><div><b>부서방 이름도 함께 바뀝니다</b><small><span class="arrow"><s>주민복지과</s> → 복지정책과</span> (설명 포함). 대화 기록과 인원은 그대로입니다. 부서방 이름만 그대로 둘 수는 없습니다 — 그러면 다음 동기화 때 방이 둘로 갈라집니다.</small></div></div>
+        <div class="row cf-hide"><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4 4L19 7"/></svg><div><b>겹치는 이름 없음</b><small>같은 이름의 부서나 대화방이 없습니다.</small></div></div>
+        <div class="row bad cf-only"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.5"/></svg><div><b>"복지정책과" 대화방이 이미 있습니다</b><small>그룹 대화방 "복지정책과"(4명)와 이름이 겹쳐 바꿀 수 없습니다. 다른 이름을 쓰거나 그 대화방 이름을 먼저 바꾸세요.</small></div></div>
+        <div class="row"><svg class="i" viewBox="0 0 24 24" style="color:var(--sun-700)"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><div><b>끝날 때까지 부서방 동기화를 막습니다</b><small>"부서 이름 변경 진행 중"으로 표시됩니다. 실패한 직원은 끝난 뒤 다시 시도할 수 있습니다.</small></div></div>
+      </div>
+    </div>
+    <footer><button class="btn ghost" data-go="org">취소</button><button class="btn primary cf-hide" data-go="orgprogress">이름 바꾸기 시작</button><button class="btn primary cf-only" disabled>이름 바꾸기 시작</button></footer>
+  </div>
+</div>
+
+<!-- O1: 삭제 확인 (비어 있는 부서) -->
+<div class="scrim" id="oDel" style="position:fixed;inset:0 0 46px 0">
+  <div class="dialog confirm" role="alertdialog" aria-modal="true" aria-labelledby="odT">
+    <header><h2 id="odT">"디지털혁신팀"을 삭제할까요?</h2></header>
+    <div class="bd">직원과 하위 부서가 없는 부서입니다. 삭제하면 부서 목록에서 빠지고, 부서방은 다음 동기화 때 보관됩니다(대화 기록은 남음).</div>
+    <footer><button class="btn ghost" data-go="org">취소</button><button class="btn danger" data-go="org">삭제</button></footer>
+  </div>
 </div>
 
 <!-- C1: 직원 추가 -->
@@ -284,7 +608,24 @@ body[data-s=synced] .pending{display:none}
     <div class="field"><label for="fn">이름</label><input id="fn" value="정하람"></div>
     <div class="field"><label for="lid">로그인 ID (사번)</label><div class="idrow"><input id="lid" value="T2026-03"><span>@eumseong.local</span></div><div class="help">직원은 사번만 입력해 로그인합니다. 도메인은 이관 때 정해집니다.</div></div>
     <div class="two">
-      <div class="field"><label for="dp">부서</label><select id="dp"><option>홍보실</option><option>자치행정과</option></select></div>
+      <!-- O1: 부서는 손으로 치지 않고 목록에서 고른다 -->
+      <div class="field dpick"><label id="dpL">부서</label>
+        <button type="button" class="cbx" aria-haspopup="listbox" aria-labelledby="dpL" data-go="adddept" id="dpBtn">홍보기획팀 <small>홍보실 ›</small></button>
+        <div class="dpop" role="listbox" aria-label="부서 고르기">
+          <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg><input placeholder="부서 이름 찾기" aria-label="부서 찾기"></label>
+          <div class="pick">
+            <label style="--lv:0"><input type="radio" name="dp">(부서 없음)<small>미지정</small></label>
+            <label style="--lv:0"><input type="radio" name="dp">군수실</label>
+            <label style="--lv:0"><input type="radio" name="dp">홍보실</label>
+            <label style="--lv:1" class="cur"><input type="radio" name="dp" checked>홍보기획팀</label>
+            <label style="--lv:1"><input type="radio" name="dp">언론팀</label>
+            <label style="--lv:0"><input type="radio" name="dp">행정복지국</label>
+            <label style="--lv:1"><input type="radio" name="dp">자치행정과</label>
+            <label style="--lv:2"><input type="radio" name="dp">자치행정팀</label>
+            <label style="--lv:2"><input type="radio" name="dp">총무팀</label>
+          </div>
+        </div>
+      </div>
       <div class="field"><label for="ps">직위</label><input id="ps" value="기간제 근로자"></div>
     </div>
     <div class="field"><label for="pw1">첫 비밀번호</label><input id="pw1" type="password" autocomplete="new-password"><div class="help">8자 이상. 직원에게 따로 전달하고 첫 로그인 뒤 바꾸게 안내하세요.</div></div>
@@ -312,6 +653,26 @@ body[data-s=synced] .pending{display:none}
   </div>
 </div>
 
+<!-- C2: 기관 상용구 추가·수정 -->
+<div class="scrim" id="sEdit" style="position:fixed;inset:0 0 46px 0">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="seT" style="width:520px">
+    <header><div><h2 id="seT"><span class="se-add">상용구 추가</span><span class="se-edit">상용구 수정</span></h2><p>모든 직원의 / 목록 "기관 공용"에 보입니다.</p></div><button class="icon-btn" aria-label="닫기" data-go="snippets"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="bd">
+      <div class="field"><label for="seTi">제목</label><input id="seTi" placeholder="예: 개인정보 안내문" value=""><div class="cnt-line">1~20자 · 기관 공용 안에서 겹치지 않게<span class="n se-add">0/20</span><span class="n se-edit">8/20</span></div></div>
+      <div class="field snip-form" style="gap:0"><label for="seBo">본문</label><textarea id="seBo" placeholder="직원이 넣을 문구"></textarea>
+        <div class="cnt-line"><button type="button" class="var-chip">{이름}</button><button type="button" class="var-chip">{날짜}</button>넣는 사람의 이름, 오늘 날짜로 바뀝니다<span class="n se-add">0/500</span><span class="n se-edit">52/500</span></div></div>
+    </div>
+    <footer><button class="btn ghost" data-go="snippets">취소</button><button class="btn primary se-add" disabled>추가</button><button class="btn primary se-edit" data-go="snippets">저장</button></footer>
+  </div>
+</div>
+<div class="scrim" id="sDel" style="position:fixed;inset:0 0 46px 0">
+  <div class="dialog confirm" role="alertdialog" aria-modal="true" aria-labelledby="sdT">
+    <header><div><h2 id="sdT">"민원 접수 안내"를 삭제할까요?</h2></div></header>
+    <div class="bd" style="font-size:14px;color:var(--ink-2);line-height:1.6">모든 직원의 / 목록에서 바로 사라집니다. 이미 보낸 메시지는 그대로입니다.</div>
+    <footer><button class="btn ghost" data-go="snippets">취소</button><button class="btn danger" data-go="snippets">삭제</button></footer>
+  </div>
+</div>
+
 <nav class="switcher" aria-label="시안 화면">
   <span>관리</span>
   <button data-go="users" aria-pressed="true">직원 목록</button>
@@ -324,6 +685,22 @@ body[data-s=synced] .pending{display:none}
   <button data-go="policy">정책</button>
   <button data-go="policyon">미리 보기 숨김 켬</button>
   <button data-go="policyerr">확장자 입력 오류</button>
+  <button data-go="org">조직</button>
+  <button data-go="orgadd">부서 추가</button>
+  <button data-go="orgadderr">추가: 이름 겹침</button>
+  <button data-go="orgmove">옮기기</button>
+  <button data-go="orgrename">이름 바꾸기</button>
+  <button data-go="orgconflict">이름 겹침</button>
+  <button data-go="orgprogress">이름 변경 진행</button>
+  <button data-go="orgdone">변경 끝·실패 1</button>
+  <button data-go="orgdel">빈 부서 삭제</button>
+  <button data-go="synclock">동기화 잠김</button>
+  <button data-go="adddept">직원 편집: 부서 고르기</button>
+  <button data-go="snippets">상용구</button>
+  <button data-go="snipadd">상용구 추가</button>
+  <button data-go="snipedit">상용구 수정</button>
+  <button data-go="snipdel">상용구 삭제</button>
+  <span style="display:flex;gap:2px;padding-left:6px;margin-left:4px;border-left:1px solid rgba(255,255,255,.18)"><button data-flag="theme=light">밝게</button><button data-flag="theme=dark">어둡게</button></span>
 </nav>
 
 <script>
@@ -331,19 +708,26 @@ const $=s=>document.querySelector(s);
 function go(s){
   if(!s||!document.querySelector(`.switcher [data-go="${s}"]`)) s='users';
   document.body.dataset.s=s;
-  document.querySelectorAll('.switcher button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===s));
-  const sec=['dept','synced'].includes(s)?'nDept':s==='audit'?'nAudit':s.startsWith('policy')?'nPolicy':'nUsers';
+  document.querySelectorAll('.switcher [data-go]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===s));
+  const sec=['dept','synced','synclock'].includes(s)?'nDept':s==='audit'?'nAudit':s.startsWith('policy')?'nPolicy':s.startsWith('org')?'nOrg':s.startsWith('snip')?'nSnip':'nUsers';
+  if(s==='snipedit'){$('#seTi').value='민원 접수 안내';$('#seBo').value='민원은 접수 후 7일 안에 답변드립니다. 담당: {이름}'}else if(s==='snipadd'){$('#seTi').value='';$('#seBo').value=''}
   document.querySelectorAll('.nav').forEach(n=>n.toggleAttribute('aria-current',n.id===sec));
-  if(location.hash.slice(1)!==s) history.replaceState(null,'',s==='users'?location.pathname:'#'+s);
+  document.getElementById('dpBtn').setAttribute('aria-expanded',s==='adddept');
+  syncFlags();
+  if(location.hash.slice(1).split('~')[0]!==s) history.replaceState(null,'',s==='users'?location.pathname:'#'+s);
 }
+function syncFlags(){const d=document.documentElement.dataset;document.querySelectorAll('.switcher [data-flag]').forEach(x=>{const [k,v]=x.dataset.flag.split('=');x.setAttribute('aria-pressed',d[k]===v)})}
 document.addEventListener('click',e=>{
+  const f=e.target.closest('[data-flag]'); if(f){const [k,v]=f.dataset.flag.split('=');document.documentElement.dataset[k]=v;syncFlags();return}
   const t=e.target.closest('[data-go]');
   if(t){e.preventDefault();go(t.dataset.go);return}
-  if(e.target.classList.contains('scrim')) go('users');
+  if(e.target.classList.contains('scrim')) go(document.body.dataset.s.startsWith('org')?'org':document.body.dataset.s.startsWith('snip')?'snippets':'users');
+  else if(document.body.dataset.s==='adddept'&&!e.target.closest('.dpick')) go('add');
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&['add','pw','deact'].includes(document.body.dataset.s))go('users')});
-addEventListener('hashchange',()=>go(location.hash.slice(1)));
-go(location.hash.slice(1));
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const s=document.body.dataset.s;if(['add','pw','deact'].includes(s))go('users');else if(s==='adddept')go('add');else if(/^org(add|adderr|move|rename|conflict|del)$/.test(s))go('org');else if(/^snip(add|edit|del)$/.test(s))go('snippets')});
+function fromHash(){const [s,...fl]=location.hash.slice(1).split('~');document.documentElement.dataset.theme=fl.includes('dark')?'dark':'light';go(s)}
+addEventListener('hashchange',fromHash);
+fromHash();
 </script>
 </body>
 </html>

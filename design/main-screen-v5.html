@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light" data-font="normal" data-density="comfortable">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상상톡 시안 v5 조직도</title>
+<!-- v5(4단계) 4-B1 조직도(O1). 관리자 "조직" 탭은 admin.html#org. -->
+<link rel="stylesheet" href="base-v2.css">
+<link rel="stylesheet" href="base-v3.css">
+<link rel="stylesheet" href="base-v4.css">
+<link rel="stylesheet" href="base-v5.css">
+<style>
+body[data-s^=profile] #pDlg{display:grid}
+body[data-s^=search] .otree{display:none}
+body[data-s^=search] .ores{display:block}
+.switcher .grp{display:flex;gap:2px;padding-left:6px;margin-left:4px;border-left:1px solid rgba(255,255,255,.18)}
+</style>
+</head>
+<body data-s="base">
+<div class="frame org" id="frame">
+  <nav class="rail" aria-label="주 메뉴">
+    <img class="emblem" src="assets/emblem.png" alt="음성군">
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6l-4 3.5V16a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8.5 9h7M8.5 12h4.5"/></svg>대화<span class="badge">3</span></button>
+    <!-- O1: "직원" 자리를 "조직도"로 바꾼다 -->
+    <button class="rail-btn" aria-current="page"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="4.5" rx="1.2"/><rect x="3" y="16" width="6" height="4.5" rx="1.2"/><rect x="15" y="16" width="6" height="4.5" rx="1.2"/><path d="M12 8v4M6 16v-1.5A2.5 2.5 0 0 1 8.5 12h7a2.5 2.5 0 0 1 2.5 2.5V16"/></svg>조직도</button>
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/></svg>쪽지</button>
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8Z"/></svg>별표</button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>알림</button>
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4Z"/></svg>설정</button>
+    <div class="me" title="박지민 · 사용 중"><img src="assets/turtle-front.png" alt="내 프로필"><span class="dot" aria-hidden="true"></span></div>
+  </nav>
+
+  <!-- 가운데: 찾기 + 부서 트리 -->
+  <section class="opane" aria-label="조직도">
+    <header class="list-head"><h2>조직도</h2><small id="total">전 직원 72명</small></header>
+    <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg><input type="search" id="q" placeholder="이름·초성·부서 찾기 (예: ㄱㄷ)" aria-label="조직도에서 찾기"></label>
+    <ul class="otree" role="tree" aria-label="부서" id="tree"></ul>
+    <div class="ores" id="res" aria-live="polite"></div>
+  </section>
+
+  <!-- 오른쪽: 부서원 -->
+  <main class="members" aria-label="부서원" id="members"></main>
+
+  <!-- 프로필 카드 -->
+  <div class="scrim sheet" id="pDlg"><div class="pcard" role="dialog" aria-modal="true" aria-labelledby="pName" id="pcard"></div></div>
+</div>
+
+<nav class="switcher" aria-label="시안 화면">
+  <span>v5 조직도</span>
+  <button data-go="base" aria-pressed="true">홍보실(하위 포함)</button>
+  <button data-go="nosub">하위 부서 끔</button>
+  <button data-go="deep">4단계 부서</button>
+  <button data-go="unassigned">미지정</button>
+  <button data-go="search">찾기: 초성</button>
+  <button data-go="searchdept">찾기: 부서</button>
+  <button data-go="searchnone">찾기: 없음</button>
+  <button data-go="profile">프로필 카드</button>
+  <button data-go="profile-me">내 카드</button>
+  <button data-go="profile-un">미지정 카드</button>
+  <button data-go="members">(좁은 화면) 부서원</button>
+  <a href="admin.html#org" style="color:#9fe1d8;font-size:12px;font-weight:600;align-self:center;padding:0 10px;white-space:nowrap">관리자 조직 탭 →</a>
+  <span class="grp"><button data-flag="theme=light">밝게</button><button data-flag="theme=dark">어둡게</button></span>
+</nav>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const I={
+  chev:'<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+  chat:'<svg class="i" viewBox="0 0 24 24"><path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6l-4 3.5V16a2.5 2.5 0 0 1-2.5-2.5Z"/></svg>',
+  note:'<svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/></svg>',
+  room:'<svg class="i" viewBox="0 0 24 24"><path d="M5 20V6.5L12 3l7 3.5V20M3 20h18"/><path d="M9 9h1M14 9h1M9 12.5h1M14 12.5h1M10.5 20v-3.5h3V20"/></svg>',
+  x:'<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  back:'<svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
+  warn:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.5"/></svg>',
+  meet:'<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="9" r="2.5"/><circle cx="15.5" cy="9" r="2.5"/><path d="M4.5 17c.6-2.4 2.3-3.6 4.5-3.6s3.9 1.2 4.5 3.6M13 13.5c.8-.4 1.6-.5 2.5-.5 2.2 0 3.9 1.2 4.5 3.6"/></svg>',
+  trip:'<svg class="i" viewBox="0 0 24 24"><path d="M3.5 13.5 20 6l-3 12-5-3.5-2.5 4v-5.5Z"/></svg>',
+};
+/* 부서 목록(org.json 모양): id, name, p=상위, d=직속 인원 */
+const D=[
+  {id:'gs',name:'군수실',p:null,d:3},
+  {id:'gk',name:'기획감사실',p:null,d:1},{id:'gk1',name:'기획팀',p:'gk',d:4},{id:'gk2',name:'예산팀',p:'gk',d:4},{id:'gk3',name:'감사팀',p:'gk',d:3},
+  {id:'hb',name:'홍보실',p:null,d:1,mine:1},{id:'hb1',name:'홍보기획팀',p:'hb',d:3},{id:'hb2',name:'언론팀',p:'hb',d:3},
+  {id:'hw',name:'행정복지국',p:null,d:1},{id:'hw1',name:'자치행정과',p:'hw',d:1},{id:'hw11',name:'자치행정팀',p:'hw1',d:5},{id:'hw12',name:'총무팀',p:'hw1',d:6},
+  {id:'hw2',name:'주민복지과',p:'hw',d:9},{id:'hw3',name:'문화체육과',p:'hw',d:1},{id:'hw31',name:'문화예술팀',p:'hw3',d:4},{id:'hw32',name:'축제팀',p:'hw3',d:5},{id:'hw33',name:'체육진흥팀',p:'hw3',d:3},
+  {id:'nj',name:'농업기술센터',p:null,d:1},{id:'nj1',name:'농업지원과',p:'nj',d:1},{id:'nj11',name:'원예특작팀',p:'nj1',d:3},{id:'nj111',name:'육묘장',p:'nj11',d:2},{id:'nj2',name:'기술보급과',p:'nj',d:6},
+];
+const kids=id=>D.filter(x=>x.p===id);
+const total=id=>{const x=D.find(y=>y.id===id);return x.d+kids(id).reduce((s,k)=>s+total(k.id),0)};
+const path=id=>{const out=[];let x=D.find(y=>y.id===id);while(x){out.unshift(x);x=D.find(y=>y.id===x.p)}return out};
+const depth=id=>path(id).length;
+
+/* 사람(디렉터리 응답 모양) */
+const P={
+  dy:{n:'김도윤',pos:'홍보실장',dept:'hb',av:'c1',t:'도윤',st:'active'},
+  sj:{n:'이서준',pos:'팀장',dept:'hb1',av:'c2',t:'서준',st:'active',ms:['meeting','회의 중'],msg:'오후 3시까지 회의'},
+  jm:{n:'박지민',pos:'주무관',dept:'hb1',me:1,st:'active'},
+  hr:{n:'정하람',pos:'기간제 근로자',dept:'hb1',av:'c6',t:'하람',st:'off'},
+  sy:{n:'한소율',pos:'팀장',dept:'hb2',av:'c4',t:'소율',st:'idle',ms:['trip','출장']},
+  yr:{n:'강예린',pos:'주무관',dept:'hb2',av:'c5',t:'예린',st:'active',msg:'축제 현장 지원 중 · 전화는 내선 2231'},
+  yn:{n:'최유나',pos:'주무관',dept:'hb2',av:'c3',t:'유나',st:'idle'},
+  mj:{n:'오민재',pos:'주무관',dept:null,raw:'홍보팀',av:'c2',t:'민재',st:'active'},
+  ga:{n:'윤가온',pos:'',dept:null,raw:'',av:'c5',t:'가온',st:'off'},
+  dh:{n:'고대현',pos:'주무관',dept:'hw32',av:'c6',t:'대현',st:'active'},
+  ok1:{n:'서은비',pos:'팀장',dept:'nj111',av:'c4',t:'은비',st:'active'},ok2:{n:'문태윤',pos:'주무관',dept:'nj111',av:'c1',t:'태윤',st:'off'},
+};
+const ST={active:['','사용 중'],idle:['idle','자리 비움'],off:['off','오프라인']};
+const av=(p,cls='')=>p.me?`<span class="av ${cls}" style="background:var(--lime-100)"><img class="pimg" src="assets/turtle-front.png" alt=""></span>`:`<span class="av ${p.av} ${cls}">${p.t}</span>`;
+const stat=p=>(p.ms?`<span class="mst ${p.ms[0]}">${I[p.ms[0]==='meeting'?'meet':'trip']}${p.ms[1]}</span>`:'')+`<span class="dot ${ST[p.st][0]}"></span><span class="st ${ST[p.st][0]}">${ST[p.st][1]}</span>`;
+const prow=(k,extra='')=>{const p=P[k];return `<button class="prow${p.dept?'':' old'}" data-person="${k}"><span class="pav-wrap">${av(p)}</span><span class="who"><b>${p.n}</b>${p.pos?`<em>${p.pos}</em>`:''}${p.me?'<span class="me-tag">나</span>':''}<p>${extra||(p.msg||'')}</p></span><span class="stat">${stat(p)}</span><span class="qa"><span class="icon-btn" role="button" aria-label="${p.n}에게 1:1 대화" title="1:1 대화">${I.chat}</span><span class="icon-btn" role="button" aria-label="${p.n}에게 쪽지" title="쪽지">${I.note}</span></span></button>`};
+
+/* 트리 */
+let open=new Set(['hb','hw','hw3']), cur='hb';
+function treeItems(pid,lv){
+  return kids(pid).map(x=>{const k=kids(x.id),ex=open.has(x.id);
+    return `<li role="treeitem" aria-level="${lv+1}" ${k.length?`aria-expanded="${ex}"`:''} aria-selected="${x.id===cur}">
+      <button class="orow${x.mine?' mine':''}" style="--lv:${lv}" data-dept="${x.id}" ${x.id===cur?'aria-current="true"':''}>
+        <span class="tw${k.length?'':' leaf'}" data-tw="${x.id}" aria-hidden="true">${k.length?I.chev:''}</span><span class="nm">${x.name}</span><span class="cnt">${total(x.id)}</span></button>
+      ${k.length&&ex?`<ul role="group">${treeItems(x.id,lv+1)}</ul>`:''}</li>`}).join('');
+}
+function renderTree(){
+  $('#tree').innerHTML=treeItems(null,0)+`<li class="sep" role="none"></li><li role="treeitem" aria-level="1" aria-selected="${cur==='un'}"><button class="orow unassigned" style="--lv:0" data-dept="un" ${cur==='un'?'aria-current="true"':''}><span class="tw" aria-hidden="true">${I.warn.replace('class="i"','style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2"')}</span><span class="nm">미지정</span><span class="cnt">2</span></button></li>`;
+}
+
+/* 부서원 */
+function renderMembers(sub){
+  const m=$('#members');
+  if(cur==='un'){
+    m.innerHTML=`<header class="mhead"><button class="icon-btn back" aria-label="조직도로" data-go="base">${I.back}</button><div class="ttl"><h1>미지정 <span class="count-chip">2</span></h1><div class="crumb">부서 목록에 없는 부서 이름을 가진 직원</div></div></header>
+    <div class="mlist"><div class="mnote">${I.warn}<span>직원 프로필의 부서가 부서 목록에 없거나 비어 있습니다. 관리자가 <b>관리 화면 › 직원 편집</b>에서 부서를 고르면 해당 부서로 옮겨집니다. 이 직원들은 부서방이 없습니다.</span></div>
+    ${prow('mj','프로필 부서: 홍보팀 (목록에 없음)')}${prow('ga','프로필 부서: 비어 있음')}</div>`;return;
+  }
+  const x=D.find(y=>y.id===cur), crumbs=path(cur).map((c,i,a)=>i<a.length-1?`<button data-dept="${c.id}">${c.name}</button><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>`:'').join('');
+  const people=Object.entries(P).filter(([k,p])=>p.dept===cur);
+  const head=`<header class="mhead"><button class="icon-btn back" aria-label="조직도로" data-go="base">${I.back}</button>
+    <div class="ttl"><h1>${x.name} <span class="count-chip">${sub?total(cur):x.d}</span></h1><div class="crumb">음성군청<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>${crumbs}${x.name}</div></div>
+    ${kids(cur).length?`<label class="sub-sw">하위 부서 포함<button class="toggle" role="switch" aria-checked="${sub}" data-go="${sub?'nosub':'base'}" aria-label="하위 부서 포함"></button></label>`:''}
+    <div class="mact"><button class="btn line sm" title="${x.name} 부서방으로">${I.room.replace('class="i"','class="i" style="width:17px;height:17px"')}부서방</button></div></header>`;
+  let body='';
+  if(cur==='hb'){
+    body+=`<div class="ogrp">홍보실 <small>1명</small></div>${prow('dy')}`;
+    if(sub){
+      body+=`<div class="ogrp">홍보기획팀 <small>3명</small><span class="path">홍보실 › 홍보기획팀</span></div>${prow('sj')}${prow('jm')}${prow('hr')}`;
+      body+=`<div class="ogrp">언론팀 <small>3명</small><span class="path">홍보실 › 언론팀</span></div>${prow('sy')}${prow('yr')}${prow('yn')}`;
+    }else{
+      body+=`<div class="ogrp">하위 부서 <small>2곳 · 6명</small></div>`+kids('hb').map(k=>`<button class="dres" style="padding:10px 20px;border-radius:0;border-bottom:1px solid var(--line-2)" data-dept="${k.id}"><span class="av dept">${I.room}</span><span><b>${k.name}</b><small>${total(k.id)}명</small></span></button>`).join('');
+    }
+  }else{
+    body+=people.map(([k])=>prow(k)).join('')||`<div class="empty mempty"><b>직원이 없습니다</b><span>이 부서에 속한 활성 직원이 없습니다.</span></div>`;
+  }
+  m.innerHTML=head+`<div class="mlist" role="list">${body}</div>`;
+  $('#frame').querySelector('.members .btn')&&0;
+}
+
+/* 찾기 결과 */
+function renderSearch(kind){
+  const r=$('#res'), q=$('#q');
+  if(kind==='search'){q.value='ㄱㄷ';
+    r.innerHTML=`<div class="sum">사람 2</div>
+      <button class="dres" data-person="dy"><span class="av c1">도윤</span><span><b><mark>김도</mark>윤 <span style="font-weight:500;color:var(--ink-3);font-size:12.5px">홍보실장</span></b><small>홍보실</small></span></button>
+      <button class="dres" data-person="dh"><span class="av c6">대현</span><span><b><mark>고대</mark>현 <span style="font-weight:500;color:var(--ink-3);font-size:12.5px">주무관</span></b><small>행정복지국 › 문화체육과 › 축제팀</small></span></button>
+      <div class="sum">부서 0</div><p class="hint">초성은 이름에만 적용됩니다. 부서는 글자로 찾으세요(예: 축제).</p>`;}
+  else if(kind==='searchdept'){q.value='축제';
+    r.innerHTML=`<div class="sum">부서 1</div>
+      <button class="dres" data-dept="hw32"><span class="av dept">${I.room}</span><span><b><mark>축제</mark>팀</b><small>행정복지국 › 문화체육과 · 5명</small></span></button>
+      <div class="sum">사람 5 <span style="font-weight:500">· 부서 이름 일치</span></div>
+      <button class="dres" data-person="dh"><span class="av c6">대현</span><span><b>고대현 <span style="font-weight:500;color:var(--ink-3);font-size:12.5px">주무관</span></b><small><mark>축제</mark>팀</small></span></button>
+      <button class="dres"><span class="av c2">수아</span><span><b>임수아 <span style="font-weight:500;color:var(--ink-3);font-size:12.5px">팀장</span></b><small><mark>축제</mark>팀</small></span></button>
+      <button class="more">3명 더 보기</button>`;}
+  else {q.value='ㅋㅋㄹ';r.innerHTML=`<div class="empty"><img src="assets/turtle-front.png" alt=""><b>찾는 사람이나 부서가 없습니다</b><span>이름, 초성(ㄱㄷ), 직위, 부서 이름으로 찾을 수 있습니다.</span></div>`;}
+}
+
+/* 프로필 카드 */
+function renderCard(k){
+  const p=P[k], dp=p.dept?path(p.dept):null, last=dp?dp[dp.length-1]:null;
+  const crumb=dp?'음성군청 › '+dp.map(d=>d.name).join(' › '):'부서 미지정';
+  let acts;
+  if(p.me) acts=`<div class="pacts one"><button class="btn line">설정 › 내 정보에서 보기</button></div>`;
+  else acts=`<div class="pacts"><button class="btn primary">${I.chat}1:1 대화</button><button class="btn line">${I.note}쪽지</button><button class="btn line" ${dp?'':'disabled'}>${I.room}${dp?last.name.length>5?'부서방':last.name+' 방':'부서방'}</button>${dp?'':'<p class="why">부서가 지정되지 않아 부서방이 없습니다.</p>'}</div>`;
+  $('#pcard').innerHTML=`<div class="band"></div><button class="icon-btn close" aria-label="닫기" data-go="base">${I.x}</button>
+    <div class="pav av ${p.me?'':p.av}" style="${p.me?'background:var(--lime-100);overflow:visible':''}">${p.me?'<img class="pimg" src="assets/turtle-front.png" alt="">':p.t}<span class="dot ${ST[p.st][0]}"></span></div>
+    <div class="pbd"><h2 id="pName">${p.n}${p.pos?`<em>${p.pos}</em>`:''}</h2><div class="crumb">${crumb}</div>
+      <div class="pst">${p.ms?`<span class="mst ${p.ms[0]}">${I[p.ms[0]==='meeting'?'meet':'trip']}${p.ms[1]}</span>`:''}<span class="dot ${ST[p.st][0]}"></span><span class="st ${ST[p.st][0]}">${ST[p.st][1]}</span></div>
+      ${p.msg?`<p class="msgline">${p.msg}</p>`:''}
+      ${p.dept?'':`<div class="mnote" style="margin:12px 0 0">${I.warn}<span>프로필 부서 "${p.raw||'비어 있음'}"이 부서 목록에 없습니다.</span></div>`}
+    </div>${acts}`;
+}
+
+/* 상태 */
+function go(s){
+  if(!s||!document.querySelector(`.switcher [data-go="${s}"]`)) s='base';
+  document.body.dataset.s=s;
+  $$('.switcher [data-go]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.go===s));
+  if(s==='deep'){cur='nj111';open=new Set(['nj','nj1','nj11'])}
+  else if(s==='unassigned'||s==='profile-un'){cur='un'}
+  else if(!['search','searchdept','searchnone'].includes(s)){cur='hb';open=new Set(['hb','hw','hw3'])}
+  renderTree(); renderMembers(s!=='nosub');
+  if(s.startsWith('search')) renderSearch(s); else $('#q').value='';
+  if(s.startsWith('profile')) renderCard({profile:'yr','profile-me':'jm','profile-un':'mj'}[s]);
+  $('#frame').classList.toggle('show-members',['members','nosub','unassigned','deep'].includes(s));
+  $('#total').textContent=s.startsWith('search')?'':'전 직원 '+(D.reduce((a,x)=>a+x.d,0)+2)+'명';
+  if(location.hash.slice(1).split('~')[0]!==s) history.replaceState(null,'',s==='base'?location.pathname:'#'+s);
+  syncFlags();
+}
+function syncFlags(){const d=document.documentElement.dataset;$$('.switcher [data-flag]').forEach(x=>{const [k,v]=x.dataset.flag.split('=');x.setAttribute('aria-pressed',d[k]===v)})}
+document.addEventListener('click',e=>{
+  const f=e.target.closest('[data-flag]'); if(f){const [k,v]=f.dataset.flag.split('=');document.documentElement.dataset[k]=v;syncFlags();return}
+  const tw=e.target.closest('[data-tw]'); if(tw&&kids(tw.dataset.tw).length){e.stopPropagation();const id=tw.dataset.tw;open.has(id)?open.delete(id):open.add(id);renderTree();return}
+  const t=e.target.closest('[data-go]'); if(t){e.preventDefault();go(t.dataset.go);return}
+  const dp=e.target.closest('[data-dept]'); if(dp){cur=dp.dataset.dept;if(kids(cur).length)open.add(cur);path(cur).forEach(x=>open.add(x.id));document.body.dataset.s='base';renderTree();renderMembers(true);$('#q').value='';$('#frame').classList.add('show-members');return}
+  const pr=e.target.closest('[data-person]'); if(pr&&!e.target.closest('.qa')){renderCard(pr.dataset.person);document.body.dataset.s='profile';return}
+  if(e.target.id==='pDlg') go('base');
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')go('base')});
+function fromHash(){const [s,...fl]=location.hash.slice(1).split('~');fl.forEach(f=>{if(f==='dark'||f==='light')document.documentElement.dataset.theme=f});go(s)}
+addEventListener('hashchange',fromHash); fromHash();
+</script>
+</body>
+</html>

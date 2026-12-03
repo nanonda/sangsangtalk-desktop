@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light" data-font="normal" data-density="comfortable">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상상톡 시안 v5 기록·공유·편의</title>
+<!-- v5(4단계) 4-B2·4-C: 메시지 전달(F1), 대화 내보내기·인쇄 화면(E1), PDF 바로 보기(V1), 화면 캡처(C1), 상용구(C2), 고정 메시지(C3).
+     관리자: admin.html#snippets(기관 공용 상용구), #policy(전달·내보내기 허용). 조직도는 main-screen-v5.html -->
+<link rel="stylesheet" href="base-v2.css">
+<link rel="stylesheet" href="base-v3.css">
+<link rel="stylesheet" href="base-v4.css">
+<link rel="stylesheet" href="base-v5.css">
+<style>
+/* 시안 전용: 기존 시안(v3b·v3c)에 있던 메뉴 위치 */
+.room-menu{top:62px;right:20px;width:230px}
+.plus-btn{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--ink-2)}
+.plus-btn:hover,.plus-btn[aria-expanded=true]{background:var(--bg);color:var(--ink)}
+.plus-menu{left:8px;bottom:calc(100% + 8px);width:250px}
+.dialog .search{margin:0}
+.scrim{position:fixed;inset:0 0 46px 0}
+/* 시안 전용: 화면 전환 */
+.fwd-only,.exp-only,.snip-only{display:none}
+body[data-s=msgmenu] #m3 .msg-menu,body[data-s=pinmax] #m3 .msg-menu,body[data-s=fwdmenu] #m5 .msg-menu{display:block}
+body[data-s=msgmenu] #m3 .acts-bar,body[data-s=pinmax] #m3 .acts-bar,body[data-s=fwdmenu] #m5 .acts-bar{display:flex}
+.pin-full,.menu .pin-full{display:none}
+body[data-s=pinmax] .pin-free,body[data-s=pinmax] .menu .pin-free{display:none}
+body[data-s=pinmax] .menu button.pin-full{display:flex}
+body[data-s=pinmax] .menu .why.pin-full{display:block}
+body[data-s^=roommenu] .room-menu{display:block}
+.exp-all,.menu .exp-all{display:none}
+body[data-s=roommenu-all] .exp-all{display:block}
+body[data-s=roommenu-all] .menu .exp-can{display:none}
+body[data-s=roommenu-all] .menu button.exp-all{display:flex}
+body[data-s=pins] .pins-pop{display:block}
+body[data-s=pins] .pin-btn{background:var(--teal-50);color:var(--teal-700)}
+body[data-s^=fwd]:not([data-s=fwdmenu]):not([data-s=fwddone]):not([data-s=fwdpart]) #fwdDlg{display:grid}
+body[data-s=fwdwarn] #fwdWarn{display:grid}
+body[data-s=fwdblock] .fwd-err{display:flex}
+.fwd-err{display:none}
+body[data-s^=export] #expDlg{display:grid}
+.drange,.exp-err,.fmt-pdf-only{display:none}
+body[data-s=exportcustom] .drange,body[data-s=exportover] .exp-err{display:grid}
+body[data-s=exportover] .exp-err{display:flex}
+body[data-s=exportpdf] .fmt-pdf-only{display:inline}
+body[data-s=exportpdf] .fmt-txt-only{display:none}
+body[data-s=print] .printv{display:flex}
+body[data-s=pdf] .pdfv{display:flex}
+body[data-s=plus] .plus-menu{display:block}
+.clip-ctx{display:none}
+body[data-s=clip] .clip-ok,body[data-s=clipfail] .clip-fail{display:flex}
+body[data-s^=slash]:not([data-s=slashins]) .slash{display:block}
+body[data-s^=snip] #snipDlg{display:grid}
+.snip-org-v{display:none}
+body[data-s=snip-org] .snip-org-v{display:flex}
+body[data-s=snip-org] .snip-mine-v{display:none}
+body[data-s=fwddone] .ptoast.ok,body[data-s=fwdpart] .ptoast.part{display:flex}
+.ptoast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:70;display:none;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:11px 14px 11px 12px;border-radius:12px;background:var(--navy-900);color:#fff;font-size:13.5px;font-weight:600;box-shadow:var(--shadow-3);line-height:1.45;word-break:keep-all}
+.ptoast svg.i{flex:none;width:18px;height:18px}
+.ptoast.part svg.i{color:#ffb35c}
+.ptoast small{display:block;font-weight:500;color:rgba(255,255,255,.75);font-size:12px}
+.switcher .grp{display:flex;gap:2px;padding-left:6px;margin-left:4px;border-left:1px solid rgba(255,255,255,.18)}
+</style>
+</head>
+<body data-s="base">
+<div class="frame chatonly">
+  <nav class="rail" aria-label="주 메뉴">
+    <img class="emblem" src="assets/emblem.png" alt="음성군">
+    <button class="rail-btn" aria-current="page"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6l-4 3.5V16a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8.5 9h7M8.5 12h4.5"/></svg>대화<span class="badge">3</span></button>
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="4.5" rx="1"/><rect x="2.5" y="16" width="6" height="4.5" rx="1"/><rect x="9" y="16" width="6" height="4.5" rx="1"/><rect x="15.5" y="16" width="6" height="4.5" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></svg>조직도</button>
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/></svg>쪽지</button>
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8Z"/></svg>별표</button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn"><svg class="i" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>알림</button>
+    <button class="rail-btn" data-go="snip"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4Z"/></svg>설정</button>
+    <div class="me" title="박지민 · 사용 중"><img src="assets/turtle-front.png" alt="내 프로필"><span class="dot" aria-hidden="true"></span></div>
+    <span class="me-label">사용 중</span>
+  </nav>
+
+  <section class="list" aria-label="대화 목록">
+    <header class="list-head">
+      <div class="brand"><b>상상톡</b></div>
+      <button class="new-btn"><span class="plus" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M6 2v8M2 6h8"/></svg></span>새 대화<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>
+    </header>
+    <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg><input type="search" placeholder="대화방, 이름, 메시지 검색"></label>
+    <div class="chips"><button class="chip" aria-pressed="true">전체</button><button class="chip" aria-pressed="false">안읽음<span class="n">3</span></button><button class="chip" aria-pressed="false">그룹</button><button class="chip" aria-pressed="false">1:1</button></div>
+    <div class="rooms">
+      <div class="sec">내 부서</div>
+      <button class="room">
+        <span class="av dept"><svg class="i" viewBox="0 0 24 24"><path d="M5 20V6.5L12 3l7 3.5V20M3 20h18"/><path d="M9 9h1M14 9h1M9 12.5h1M14 12.5h1M10.5 20v-3.5h3V20"/></svg></span>
+        <span><span class="t"><b>홍보실</b><span class="num">5</span><span class="tag-dept">부서</span></span><p>공지: 축제 당일 근무표 확인 부탁합니다</p></span>
+        <span class="meta"><time>오전 9:05</time><span class="badge">1</span></span>
+      </button>
+      <div class="sec">그룹 <span class="cnt">2</span></div>
+      <button class="room" aria-current="true">
+        <span class="av group"><svg class="i" viewBox="0 0 24 24"><circle cx="9.5" cy="8.5" r="3"/><path d="M3.8 19c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8"/><circle cx="17" cy="9.5" r="2.2"/><path d="M15.8 14.4c2 .1 3.6 1.4 4.2 4"/></svg></span>
+        <span><span class="t"><b>홍보 협업방</b><span class="num">6</span></span><p>강예린: [전달] 정하람 · 예산 일정 공유</p></span>
+        <span class="meta"><time>오전 11:02</time><span class="badge">2</span></span>
+      </button>
+      <button class="room">
+        <span class="av group"><svg class="i" viewBox="0 0 24 24"><circle cx="9.5" cy="8.5" r="3"/><path d="M3.8 19c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8"/><circle cx="17" cy="9.5" r="2.2"/><path d="M15.8 14.4c2 .1 3.6 1.4 4.2 4"/></svg></span>
+        <span><span class="t"><b>총무팀 협업</b><span class="num">4</span></span><p>정하람: 내년 홍보 예산 요구서 초안 공유드립니다</p></span>
+        <span class="meta"><time>오전 8:52</time></span>
+      </button>
+      <div class="sec">1:1</div>
+      <button class="room">
+        <span class="av c3">유나<span class="dot idle"></span></span>
+        <span><span class="t"><b>최유나</b><em>주무관 · 홍보실</em></span><p>나: 보도자료 초안 올렸습니다</p></span>
+        <span class="meta"><time>오전 8:30</time></span>
+      </button>
+    </div>
+  </section>
+
+  <main class="chat" aria-label="대화">
+    <header class="chat-head">
+      <span class="av group"><svg class="i" viewBox="0 0 24 24"><circle cx="9.5" cy="8.5" r="3"/><path d="M3.8 19c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8"/><circle cx="17" cy="9.5" r="2.2"/><path d="M15.8 14.4c2 .1 3.6 1.4 4.2 4"/></svg></span>
+      <div><h1>홍보 협업방 <span class="count-chip"><svg class="i" viewBox="0 0 24 24"><circle cx="9.5" cy="8.5" r="3"/><path d="M3.8 19c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8"/></svg>6</span></h1><p>김도윤, 강예린, 이서준, 최유나, 정하람, 나</p></div>
+      <div class="head-actions">
+        <!-- C3: 고정 N. 고정이 0개면 버튼을 숨긴다 -->
+        <button class="pin-btn" aria-haspopup="dialog" data-go="pins" title="고정 메시지"><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3Z"/><path d="M12 13.5V20"/></svg><span class="lbl">고정</span> <span class="pin-free">3</span><span class="pin-full" style="display:none">5</span></button>
+        <button class="icon-btn opt" aria-label="이 대화방에서 검색"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg></button>
+        <button class="icon-btn" aria-label="대화방 메뉴" aria-haspopup="menu" data-go="roommenu"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/></svg></button>
+      </div>
+    </header>
+
+    <!-- 대화방 메뉴: E1 "대화 내보내기" 추가 -->
+    <div class="menu compact room-menu" role="menu" aria-label="대화방 메뉴">
+      <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="M9 18.5a3 3 0 0 0 6 0M6 9.5a6 6 0 0 1 9.4-4.9M18 11v3l1.5 2.5H8M4 4l16 16"/></svg>알림 끄기</button>
+      <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2h6.5A1.5 1.5 0 0 1 20 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"/></svg>파일 모아 보기</button>
+      <button role="menuitem" data-go="pins"><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3Z"/><path d="M12 13.5V20"/></svg>고정 메시지<span class="on" style="margin-left:auto;font-size:11.5px;color:var(--teal-700);font-weight:700">3</span></button>
+      <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg>공지 보기</button>
+      <button role="menuitem" class="exp-can" data-go="export"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>대화 내보내기…</button>
+      <button role="menuitem" class="exp-all" disabled><svg class="i" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>대화 내보내기…</button>
+      <div class="why exp-all">전체 대화방은 관리자만 내보낼 수 있습니다.</div>
+      <hr>
+      <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17Z"/></svg>이름 바꾸기</button>
+      <button role="menuitem" class="danger"><svg class="i" viewBox="0 0 24 24"><path d="M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4"/><path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5"/></svg>대화방 나가기</button>
+    </div>
+
+    <!-- C3: 고정 목록 -->
+    <section class="pins-pop" role="dialog" aria-label="고정 메시지">
+      <h3>고정 메시지 <small>3/5</small><button class="icon-btn" aria-label="닫기" data-go="base"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h3>
+      <div class="pin-row"><button class="go"><em><b>김도윤</b> · 11월 18일 오전 10:12</em><span>[파일] 2026_군민축제_홍보계획.pdf — 2차 시안 기준 계획서입니다.</span></button><button class="icon-btn" aria-label="고정 해제" title="고정 해제"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="pin-row"><button class="go"><em><b>강예린</b> · 11월 17일 오후 4:20</em><span>부스 운영 시간: 토 10~18시, 일 10~17시. 교대는 2시간 단위입니다.</span></button><button class="icon-btn" aria-label="고정 해제" title="고정 해제"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="pin-row"><button class="go"><em><b>나</b> · 11월 15일 오전 9:30</em><span>현수막 업체 연락처: 음성광고 043-000-0000 (담당 김OO)</span></button><button class="icon-btn" aria-label="고정 해제" title="고정 해제"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="foot">누르면 원래 메시지로 갑니다. 참여자 누구나 고정하고 풀 수 있습니다. 회수된 메시지는 목록에서 자동으로 빠집니다.</div>
+    </section>
+
+    <div class="log" id="log" role="log" aria-label="메시지">
+      <div class="day"><span>2026년 11월 18일 수요일</span></div>
+
+      <!-- V1: PDF 첨부 카드에 "바로 보기" -->
+      <div class="msg" id="m1">
+        <span class="av sm c1">도윤</span>
+        <div class="body">
+          <span class="who">김도윤<small>홍보실장</small><span class="pinned-mark"><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3Z"/><path d="M12 13.5V20"/></svg>고정됨</span></span>
+          <div class="row">
+            <div class="files">
+              <div class="file"><span class="ext pdf">PDF</span><span class="fx"><b>2026_군민축제_홍보계획.pdf</b><small>2.4MB · PDF</small></span><button class="view-btn" data-go="pdf" aria-label="바로 보기" title="바로 보기"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg><span class="t">바로 보기</span></button><button class="icon-btn" aria-label="내려받기"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg></button></div>
+            </div>
+            <span class="stamp"><time>오전 10:12</time></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- F1: 받은 전달 메시지. 원래 대화방 이름은 보이지 않는다 -->
+      <div class="msg" id="m2">
+        <span class="av sm c5">예린</span>
+        <div class="body">
+          <span class="who">강예린<small>주무관</small></span>
+          <div class="row"><div class="bubble has-fwd">
+            <span class="fwd"><span class="fh"><svg class="i" viewBox="0 0 24 24"><path d="M14 8l5 4.5-5 4.5"/><path d="M18.5 12.5H10a5 5 0 0 0-5 5v1"/></svg>전달된 메시지</span><span class="fm"><b>정하람</b> · 11월 17일 오후 3:12</span>내년 홍보 예산 요구서는 12월 5일(금)까지 총무팀으로 내 주세요. 양식은 첨부 파일을 쓰시면 됩니다. @최유나 님 확인 부탁드려요.
+              <span class="files"><span class="file"><span class="ext xlsx">XLSX</span><span class="fx"><b>2027_예산요구서_양식.xlsx</b><small>64KB · 엑셀</small></span><button class="icon-btn" aria-label="내려받기"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg></button></span></span>
+            </span>
+            <span class="cmt">총무팀에서 받은 예산 일정이에요. 우리 실은 3일까지 모아 주세요.</span>
+          </div><span class="stamp"><time>오전 10:40</time></span></div>
+        </div>
+      </div>
+
+      <!-- 메시지 메뉴: F1 "전달", C3 "고정" -->
+      <div class="msg" id="m3">
+        <span class="av sm c2">서준</span>
+        <div class="body">
+          <span class="who">이서준<small>주무관</small></span>
+          <div class="row">
+            <div class="acts-bar" role="toolbar" aria-label="메시지 동작">
+              <button class="icon-btn" aria-label="반응 남기기"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 14.5c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5M9.3 10h.01M14.7 10h.01"/></svg></button>
+              <button class="icon-btn" aria-label="답장"><svg class="i" viewBox="0 0 24 24"><path d="M10 8 5 12.5l5 4.5"/><path d="M5.5 12.5H14a5 5 0 0 1 5 5v1"/></svg></button>
+              <button class="icon-btn" aria-label="전달" title="전달" data-go="fwd"><svg class="i" viewBox="0 0 24 24"><path d="M14 8l5 4.5-5 4.5"/><path d="M18.5 12.5H10a5 5 0 0 0-5 5v1"/></svg></button>
+              <button class="icon-btn" aria-label="더보기" aria-haspopup="menu" data-go="msgmenu"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/></svg></button>
+            </div>
+            <div class="menu compact msg-menu" role="menu" aria-label="메시지 메뉴" style="width:220px">
+              <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="M10 8 5 12.5l5 4.5"/><path d="M5.5 12.5H14a5 5 0 0 1 5 5v1"/></svg>답장</button>
+              <button role="menuitem" data-go="fwd"><svg class="i" viewBox="0 0 24 24"><path d="M14 8l5 4.5-5 4.5"/><path d="M18.5 12.5H10a5 5 0 0 0-5 5v1"/></svg>전달…</button>
+              <button role="menuitem" class="pin-free"><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3Z"/><path d="M12 13.5V20"/></svg>고정</button>
+              <button role="menuitem" class="pin-full" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3Z"/><path d="M12 13.5V20"/></svg>고정</button>
+              <div class="why pin-full">고정은 5개까지 할 수 있습니다. 고정 목록에서 하나를 풀어 주세요.</div>
+              <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8Z"/></svg>나중에 보기 (별표)</button>
+              <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/></svg>복사</button>
+              <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg>공지로 등록</button>
+            </div>
+            <div class="bubble">축제 당일 현장 사진은 오후 6시까지 공유 폴더에 올려 주세요. 보도자료에 바로 씁니다.</div>
+            <span class="stamp"><time>오전 10:52</time></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- F1: 내가 전달한 메시지(덧붙일 말 없음). 수정 불가, 회수는 가능 -->
+      <div class="msg mine" id="m5">
+        <div class="body">
+          <div class="row">
+            <div class="acts-bar" role="toolbar" aria-label="메시지 동작">
+              <button class="icon-btn" aria-label="답장"><svg class="i" viewBox="0 0 24 24"><path d="M10 8 5 12.5l5 4.5"/><path d="M5.5 12.5H14a5 5 0 0 1 5 5v1"/></svg></button>
+              <button class="icon-btn" aria-label="더보기" aria-haspopup="menu" data-go="fwdmenu"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/></svg></button>
+            </div>
+            <div class="menu compact msg-menu" role="menu" aria-label="메시지 메뉴" style="width:230px">
+              <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="M10 8 5 12.5l5 4.5"/><path d="M5.5 12.5H14a5 5 0 0 1 5 5v1"/></svg>답장</button>
+              <button role="menuitem" data-go="fwd"><svg class="i" viewBox="0 0 24 24"><path d="M14 8l5 4.5-5 4.5"/><path d="M18.5 12.5H10a5 5 0 0 0-5 5v1"/></svg>전달…</button>
+              <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3Z"/><path d="M12 13.5V20"/></svg>고정</button>
+              <button role="menuitem"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/></svg>복사</button>
+              <hr>
+              <button role="menuitem" disabled><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17Z"/></svg>수정</button>
+              <div class="why">전달된 메시지는 수정할 수 없습니다. 고치려면 회수하고 다시 전달하세요.</div>
+              <button role="menuitem" class="danger"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>회수</button>
+            </div>
+            <div class="bubble has-fwd"><span class="fwd"><span class="fh"><svg class="i" viewBox="0 0 24 24"><path d="M14 8l5 4.5-5 4.5"/><path d="M18.5 12.5H10a5 5 0 0 0-5 5v1"/></svg>전달된 메시지</span><span class="fm"><b>최유나</b> · 11월 16일 오후 2:05</span>부스 배치도 최종본입니다. 3번 부스가 입구 쪽으로 옮겨졌어요.</span></div>
+            <span class="stamp"><button class="unread" aria-label="안 읽은 사람 2명">2</button><time>오전 11:05</time></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <form class="composer" onsubmit="return false">
+      <!-- C1: 화면 캡처 안내(PC 앱). 클립보드는 읽지 않는다 -->
+      <div class="clip-ctx clip-ok" role="status"><svg class="i" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg><div><b>캡처한 뒤 이 창에서 <kbd>Ctrl</kbd>+<kbd>V</kbd>로 붙여 넣으세요.</b><small>붙여 넣으면 보내기 전에 미리 보기가 뜹니다. 이 안내는 30초 뒤 사라집니다.</small></div><button type="button" class="icon-btn" aria-label="안내 닫기" data-go="base"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="clip-ctx clip-fail" role="status"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8v.2"/></svg><div><b>화면 캡처 도구를 열 수 없습니다.</b><small><kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>를 눌러 캡처한 뒤 여기서 붙여 넣으세요.</small></div><button type="button" class="icon-btn" aria-label="안내 닫기" data-go="base"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+
+      <!-- C2: / 상용구 목록 -->
+      <div class="slash" role="listbox" aria-label="명령과 상용구" id="slash"></div>
+
+      <label class="sr-only" for="msg">메시지</label>
+      <textarea id="msg" rows="1" placeholder="홍보 협업방에 메시지 보내기 · / 상용구"></textarea>
+      <div class="tools">
+        <button type="button" class="plus-btn" aria-label="더 보내기" aria-haspopup="menu" data-go="plus" id="plusBtn"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg></button>
+        <button type="button" class="attach" aria-label="파일 첨부"><svg class="i" viewBox="0 0 24 24"><path d="m20 11.5-7.8 7.8a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/></svg>파일</button>
+        <button type="button" class="at-btn" aria-label="멘션">@</button>
+        <span class="hint">Enter 전송 · Shift+Enter 줄바꿈</span>
+        <span class="send-wrap" style="margin-left:auto">
+          <button class="send"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M20 4 9.5 14.5M20 4l-6.5 16-4-5.5L4 10.5Z"/></svg>전송</button>
+        </span>
+        <div class="menu plus-menu" role="menu" aria-label="더 보내기">
+          <button role="menuitem"><span class="mi n"><svg class="i" viewBox="0 0 24 24"><path d="M6 20V11M12 20V5M18 20v-6"/></svg></span><span>투표 만들기<small>항목을 골라 의견 모으기</small></span></button>
+          <button role="menuitem"><span class="mi t"><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4 4L19 7"/></svg></span><span>할 일 만들기<small>함께 체크하는 목록</small></span></button>
+          <button role="menuitem" data-go="slash"><span class="mi t"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg></span><span>상용구<small>빈 입력창에서 / 를 쳐도 열립니다</small></span></button>
+          <!-- PC 앱에서만 보인다 -->
+          <button role="menuitem" data-go="clip"><span class="mi n"><svg class="i" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg></span><span>화면 캡처<small>PC 앱 · Ctrl+Shift+S</small></span></button>
+        </div>
+      </div>
+    </form>
+  </main>
+</div>
+
+<!-- F1: 받을 곳 고르기 -->
+<div class="scrim" id="fwdDlg">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fwT" style="width:520px">
+    <header><div><h2 id="fwT">메시지 전달</h2><p>최대 10곳에 보냅니다. 원래 대화방 이름은 받는 사람에게 보이지 않습니다.</p></div><button class="icon-btn" aria-label="닫기" data-go="base"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="bd">
+      <div class="dlg-err fwd-err" role="alert"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8v.2"/></svg><span>전달할 수 없는 첨부가 있습니다.<small>원문에 지금 열 수 없는 파일이 있습니다(예: 이미 나간 대화방의 파일). 아무 곳에도 보내지 않았습니다.</small></span></div>
+      <div class="fwd-src"><svg class="i" viewBox="0 0 24 24"><path d="M14 8l5 4.5-5 4.5"/><path d="M18.5 12.5H10a5 5 0 0 0-5 5v1"/></svg><span><b>이서준 · 11월 18일 오전 10:52</b><span id="fwdSrcTx">축제 당일 현장 사진은 오후 6시까지 공유 폴더에 올려 주세요. 보도자료에 바로 씁니다.</span></span></div>
+      <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.2-4.2"/></svg><input id="fwdQ" placeholder="이름, 초성, 대화방 찾기" aria-label="받을 곳 찾기"></label>
+      <div class="tchips" id="tchips" aria-label="고른 곳"></div>
+      <div class="tlist" id="tlist" role="listbox" aria-multiselectable="true" aria-label="받을 곳"></div>
+      <div class="field cmt-field"><label for="fwC">덧붙일 말 (선택)</label><textarea id="fwC" placeholder="받는 사람에게 함께 보낼 말"></textarea></div>
+      <div class="dlg-note"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></svg>첨부도 함께 갑니다. 멘션은 글자로만 들어가고 중요 표시는 빠집니다. 전달한 메시지는 고칠 수 없고 회수만 됩니다.</div>
+    </div>
+    <footer><span class="lft" id="fwdLft">2곳 고름</span><button class="btn ghost" data-go="base">취소</button><button class="btn primary" id="fwdGo" data-go="fwddone">전달</button></footer>
+  </div>
+</div>
+
+<!-- F1: 1:1·그룹 → 전체 대화방 확인 -->
+<div class="scrim" id="fwdWarn" style="z-index:45">
+  <div class="dialog confirm" role="alertdialog" aria-modal="true" aria-labelledby="fwW">
+    <header><div><h2 id="fwW">전체 대화방에도 전달할까요?</h2></div></header>
+    <div class="bd"><p style="margin:0;font-size:14px;line-height:1.6;color:var(--ink-2)">첨부를 포함한 내용이 <b style="color:var(--ink)">전체 직원에게 공개</b>되고, 회수해도 파일은 남습니다.</p></div>
+    <footer><button class="btn ghost" data-go="fwdall">돌아가기</button><button class="btn primary" data-go="fwddone">전달</button></footer>
+  </div>
+</div>
+
+<div class="ptoast ok" role="status"><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4 4L19 7"/></svg>3곳에 전달했습니다.</div>
+<div class="ptoast part" role="alert"><svg class="i" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17v.3"/></svg><span>2곳에 전달했고 1곳은 보내지 못했습니다.<small>총무팀 협업: 이 대화방에 보낼 권한이 없습니다.</small></span></div>
+
+<!-- E1: 대화 내보내기 -->
+<div class="scrim" id="expDlg">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="exT" style="width:480px">
+    <header><div><h2 id="exT">대화 내보내기</h2><p>홍보 협업방 · 내가 볼 수 있는 메시지만 담깁니다.</p></div><button class="icon-btn" aria-label="닫기" data-go="base"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="bd">
+      <div class="dlg-err exp-err" role="alert"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8v.2"/></svg><span>내보낼 메시지가 너무 많습니다. 기간을 줄이세요(최대 20,000건).</span></div>
+      <div class="field"><label id="exP">기간</label>
+        <div class="segs4" role="radiogroup" aria-labelledby="exP">
+          <button role="radio" aria-checked="false" data-go="export">오늘</button>
+          <button role="radio" aria-checked="true" data-go="export" id="exR7">최근 7일</button>
+          <button role="radio" aria-checked="false" data-go="export">최근 30일</button>
+          <button role="radio" aria-checked="false" data-go="exportcustom" id="exRc">직접 입력</button>
+        </div>
+        <div class="drange"><input type="date" value="2025-12-04" aria-label="시작 날짜"><span style="color:var(--ink-3)">~</span><input type="date" value="2026-12-03" aria-label="끝 날짜"></div>
+        <div class="help" style="margin-top:6px;font-size:12px;color:var(--ink-3)">기간은 최대 1년입니다. 시각은 한국 시간 기준입니다.</div>
+      </div>
+      <div class="field"><label id="exF">형식</label>
+        <div class="fmts" role="radiogroup" aria-labelledby="exF">
+          <button class="fmt" role="radio" aria-checked="true" data-go="export" id="fmTxt"><span class="ext txt">TXT</span><span><b>텍스트</b><small>메모장에서 열림 · 최대 20,000건</small></span></button>
+          <button class="fmt" role="radio" aria-checked="false" data-go="exportpdf" id="fmPdf"><span class="ext pdf">PDF</span><span><b>PDF(인쇄)</b><small>인쇄 화면에서 "PDF로 저장" · 최대 2,000건</small></span></button>
+        </div>
+      </div>
+      <div class="est"><svg class="i" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20Z"/><path d="M14 3.5V8h4"/></svg><span><span class="fmt-txt-only">파일 이름 <b style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px">상상톡_홍보 협업방_20261127-20261203.txt</b></span><span class="fmt-pdf-only">쪽마다 내 이름과 시각이 워터마크로 들어갑니다.</span></span></div>
+      <div class="dlg-note"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></svg>쪽지는 빠집니다. 내보낸 기록(대화방·기간·건수)은 관리자 감사 로그에 남습니다.</div>
+    </div>
+    <footer><button class="btn ghost" data-go="base">취소</button><button class="btn primary"><span class="fmt-txt-only">내려받기</span><span class="fmt-pdf-only" data-go="print">인쇄 화면 열기</span></button></footer>
+  </div>
+</div>
+
+<!-- E1: 인쇄 화면(같은 창 안) -->
+<section class="printv" aria-label="인쇄 미리 보기">
+  <div class="pbar">
+    <button class="icon-btn" aria-label="대화로 돌아가기" data-go="base"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>인쇄 미리 보기</h2><small>홍보 협업방 · 2026-11-27 ~ 2026-12-03 · 38건</small>
+    <span class="sp"></span>
+    <button class="btn primary sm"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;margin-right:4px;vertical-align:-3px"><path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2"/><path d="M7 14h10v6H7Z"/></svg>인쇄 · PDF로 저장</button>
+  </div>
+  <div class="sheets">
+    <article class="sheet">
+      <div class="wm" id="wm"></div>
+      <div class="ph"><h1>홍보 협업방</h1>
+        <dl><dt>기간</dt><dd>2026-11-27 ~ 2026-12-03</dd><dt>건수</dt><dd>38건</dd><dt>내보낸 사람</dt><dd>박지민 (홍보실)</dd><dt>내보낸 시각</dt><dd>2026-12-03 14:05</dd></dl>
+      </div>
+      <div class="pday">2026년 11월 27일 금요일</div>
+      <div class="pl"><time>09:02</time><b>김도윤</b><span class="tx">오늘 오후 2시 홍보 회의 있습니다.</span></div>
+      <div class="pl"><time>09:15</time><b>강예린</b><span class="tx"><span class="re">↳ 김도윤의 "오늘 오후 2시 홍보 회의…"에 답장</span>참석합니다. 자료는 회의 전에 올릴게요.</span></div>
+      <div class="pl"><time>10:40</time><b>강예린</b><span class="tx"><span class="tag fw">전달</span>정하람 · 11월 17일 오후 3:12
+  내년 홍보 예산 요구서는 12월 5일(금)까지 총무팀으로 내 주세요.<span class="att">[첨부] 2027_예산요구서_양식.xlsx</span>총무팀에서 받은 예산 일정이에요.</span></div>
+      <div class="pl"><time>11:02</time><b>이서준</b><span class="tx"><span class="tag">중요</span>군수님 현장 방문이 오후 3시에서 2시로 당겨졌습니다.
+부스 담당자는 1시 30분까지 정문 앞으로 모여 주세요.</span></div>
+      <div class="pl"><time>11:20</time><b>최유나</b><span class="tx"><span class="att">[첨부] 부스_배치도_최종.pdf</span></span></div>
+      <div class="pday">2026년 11월 30일 월요일</div>
+      <div class="pl"><time>08:51</time><b>박지민</b><span class="tx"><span class="tag" style="color:#2b4a74">투표</span>홍보 부스 운영 시간
+  · 오전(10~13시) 2표  · 오후(13~18시) 3표</span></div>
+      <div class="pl"><time>09:30</time><b>정하람</b><span class="tx gone">회수된 메시지입니다</span></div>
+      <div class="pl"><time>10:05</time><b>강예린</b><span class="tx">현수막 문구 3종으로 줄였습니다. <span class="ed">(수정됨)</span></span></div>
+      <div class="pl"><time>14:12</time><b>김도윤</b><span class="tx"><span class="tag" style="color:#2b4a74">할 일</span>축제 준비
+  ☑ 현수막 발주  ☐ 부스 전기 신청  ☐ 보도자료 배포</span></div>
+      <div class="pf"><span>상상톡 · 박지민 내보냄 · 2026-12-03 14:05</span><span>1 / 2</span></div>
+    </article>
+  </div>
+</section>
+
+<!-- V1: PDF 바로 보기 -->
+<section class="pdfv" role="dialog" aria-modal="true" aria-label="PDF 바로 보기">
+  <div class="vbar">
+    <span class="ext pdf">PDF</span>
+    <span class="nm"><b>2026_군민축제_홍보계획.pdf</b><small>2.4MB · 김도윤 · 11월 18일 오전 10:12</small></span>
+    <span class="sp"></span>
+    <button class="btn line sm" aria-label="내려받기"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;vertical-align:-3px"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg><span class="t"> 내려받기</span></button>
+    <button class="icon-btn" aria-label="닫기 (Esc)" data-go="base"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <!-- iframe 자리. 도구 모음은 Chromium 내장 뷰어 것(우리가 그리지 않음) -->
+  <div class="frame-box">
+    <div class="cbar"><span>2026_군민축제_홍보계획.pdf</span><span class="sp"></span><i>1 / 12</i><i>−&nbsp; 100% &nbsp;+</i><i>⤓</i><i>⎙</i></div>
+    <div class="pages">
+      <div class="pg"><h4>2026 음성 군민축제 홍보 계획</h4><p>홍보실 · 2026. 11.</p><div class="ln" style="width:92%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:60%"></div><br><div class="ln" style="width:40%;background:#cfd6dc"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:94%"></div><div class="ln" style="width:72%"></div></div>
+      <div class="pg"><div class="ln" style="width:45%;background:#cfd6dc"></div><div class="ln" style="width:91%"></div><div class="ln" style="width:86%"></div></div>
+    </div>
+  </div>
+  <div class="vnote">Esc로 닫습니다 · 바로 보기도 내려받기처럼 열람 기록이 남습니다</div>
+</section>
+
+<!-- C2: 상용구 관리 (설정 › 대화 › 상용구 관리…) -->
+<div class="scrim" id="snipDlg">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="snT" style="width:720px">
+    <header><div><h2 id="snT">상용구</h2><p>빈 입력창에서 <b>/</b>를 치면 목록이 뜹니다. 제목 초성으로도 찾습니다.</p></div><button class="icon-btn" aria-label="닫기" data-go="base"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="bd">
+      <div class="snip-wrap">
+        <div class="snip-list" role="list">
+          <div class="tsec">내 상용구<span class="n">4/30</span></div>
+          <button class="snip-it" aria-current="true" data-go="snip"><b>회의 안내</b><small>내일({날짜}) 오전 10시 2층 소회의실…</small></button>
+          <button class="snip-it"><b>자료 요청</b><small>안녕하세요, {이름}입니다. 아래 자료를…</small></button>
+          <button class="snip-it"><b>출장 보고</b><small>출장 다녀왔습니다. 결과는 첨부 보고서…</small></button>
+          <button class="snip-it"><b>감사 인사</b><small>빠르게 챙겨 주셔서 감사합니다.</small></button>
+          <button class="snip-add"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 6v12M6 12h12"/></svg>새 상용구</button>
+          <div class="tsec" style="margin-top:6px">기관 공용 · 읽기만<span class="n">2</span></div>
+          <button class="snip-it" data-go="snip-org"><b>개인정보 안내문</b><small>이 대화에는 개인정보가 포함될 수…</small></button>
+          <button class="snip-it"><b>보도자료 배포 안내</b><small>보도자료는 배포 시각 전까지 외부…</small></button>
+        </div>
+        <div class="snip-form snip-mine-v">
+          <div class="field"><label for="snTi">제목</label><input id="snTi" value="회의 안내"><div class="cnt-line">/ 목록에서 이 제목으로 찾습니다<span class="n">5/20</span></div></div>
+          <div class="field"><label for="snBo">본문</label><textarea id="snBo">내일({날짜}) 오전 10시 2층 소회의실에서 홍보 회의가 있습니다. 자료는 오늘까지 올려 주세요.
+— {이름}</textarea>
+            <div class="cnt-line"><button type="button" class="var-chip" title="넣을 때 내 이름으로 바뀝니다">{이름}</button><button type="button" class="var-chip" title="넣을 때 오늘 날짜(YYYY-MM-DD)로 바뀝니다">{날짜}</button>넣을 때 바뀝니다<span class="n">72/500</span></div>
+          </div>
+        </div>
+        <div class="snip-form snip-org-v">
+          <div style="font-size:16px;font-weight:800">개인정보 안내문<span class="org-tag">기관</span></div>
+          <div class="snip-ro">이 대화에는 개인정보가 포함될 수 있습니다. 업무 목적 외로 저장하거나 다른 사람에게 보내지 마세요.
+문의: 행정지원과 정보보안 담당</div>
+          <div class="dlg-note"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></svg>기관 공용 상용구는 관리자가 관리합니다. 고칠 내용이 있으면 관리자에게 알려 주세요.</div>
+        </div>
+      </div>
+    </div>
+    <footer><button class="btn line danger sm snip-mine-v" style="margin-right:auto">삭제</button><button class="btn ghost" data-go="base">닫기</button><button class="btn primary snip-mine-v">저장</button></footer>
+  </div>
+</div>
+
+<nav class="switcher" aria-label="시안 상태">
+  <span class="lbl">4-B2·4-C</span>
+  <button data-go="base" aria-pressed="true">기본</button>
+  <button data-go="msgmenu">메시지 메뉴</button>
+  <button data-go="fwd">전달 창</button>
+  <button data-go="fwdsearch">전달: 초성 찾기</button>
+  <button data-go="fwdall">전달: 전체방 포함</button>
+  <button data-go="fwdwarn">전달: 공개 확인</button>
+  <button data-go="fwdmax">전달: 10곳</button>
+  <button data-go="fwdblock">전달: 첨부 막힘</button>
+  <button data-go="fwddone">전달 완료</button>
+  <button data-go="fwdpart">일부 실패</button>
+  <button data-go="fwdmenu">내 전달본 메뉴</button>
+  <button data-go="pins">고정 목록</button>
+  <button data-go="pinmax">고정 5개</button>
+  <button data-go="roommenu">대화방 메뉴</button>
+  <button data-go="roommenu-all">전체방(직원)</button>
+  <button data-go="export">내보내기</button>
+  <button data-go="exportcustom">기간 직접</button>
+  <button data-go="exportpdf">PDF(인쇄)</button>
+  <button data-go="exportover">건수 초과</button>
+  <button data-go="print">인쇄 화면</button>
+  <button data-go="pdf">PDF 보기</button>
+  <button data-go="plus">+ 메뉴</button>
+  <button data-go="clip">캡처 안내</button>
+  <button data-go="clipfail">캡처 실패</button>
+  <button data-go="slash">/ 상용구</button>
+  <button data-go="slashfilter">/ 초성 거르기</button>
+  <button data-go="slashins">상용구 넣음</button>
+  <button data-go="snip">상용구 관리</button>
+  <button data-go="snip-org">기관 상용구</button>
+  <span class="grp"><button data-flag="theme=light">밝게</button><button data-flag="theme=dark">어둡게</button></span>
+  <a href="main-screen-v5.html" style="color:#fff;opacity:.8;font-size:12px;padding:0 8px;white-space:nowrap">조직도 ›</a>
+  <a href="admin.html#snippets" style="color:#fff;opacity:.8;font-size:12px;padding:0 8px;white-space:nowrap">관리: 상용구 ›</a>
+</nav>
+
+<script>
+const $=s=>document.querySelector(s);
+const IC={
+  x:'<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  grp:'<svg class="i" viewBox="0 0 24 24"><circle cx="9.5" cy="8.5" r="3"/><path d="M3.8 19c.7-3.2 3-4.8 5.7-4.8s5 1.6 5.7 4.8"/><circle cx="17" cy="9.5" r="2.2"/><path d="M15.8 14.4c2 .1 3.6 1.4 4.2 4"/></svg>',
+  dept:'<svg class="i" viewBox="0 0 24 24"><path d="M5 20V6.5L12 3l7 3.5V20M3 20h18"/><path d="M9 9h1M14 9h1M9 12.5h1M14 12.5h1M10.5 20v-3.5h3V20"/></svg>',
+  all:'<svg class="i" viewBox="0 0 24 24"><path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg>',
+  cmd:'<svg class="i" viewBox="0 0 24 24"><path d="M6 20V11M12 20V5M18 20v-6"/></svg>',
+  todo:'<svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4 4L19 7"/></svg>',
+  snip:'<svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg>',
+  org:'<svg class="i" viewBox="0 0 24 24"><path d="M5 20V6.5L12 3l7 3.5V20M3 20h18"/><path d="M10.5 20v-3.5h3V20"/></svg>'
+};
+/* 받을 곳 후보: k, 이름, 설명, 아바타(html), 종류 */
+const T=[
+  {k:'hb',n:'홍보실',d:'부서방 · 5명',av:`<span class="av dept">${IC.dept}</span>`,sec:'최근 대화'},
+  {k:'yn',n:'최유나',d:'주무관 · 홍보실',av:'<span class="av c3">유나</span>',sec:'최근 대화'},
+  {k:'cm',n:'총무팀 협업',d:'그룹 · 4명',av:`<span class="av group">${IC.grp}</span>`,sec:'최근 대화'},
+  {k:'all',n:'전체 대화방',d:'전체 직원 · 312명',av:`<span class="av" style="background:var(--sun-100);color:var(--sun-700)">${IC.all}</span>`,sec:'최근 대화',pub:1},
+  {k:'dy',n:'김도윤',d:'홍보실장 · 홍보실',av:'<span class="av c1">도윤</span>',sec:'직원'},
+  {k:'yr',n:'강예린',d:'주무관 · 홍보기획팀',av:'<span class="av c5">예린</span>',sec:'직원'},
+  {k:'sj',n:'이서준',d:'주무관 · 언론팀',av:'<span class="av c2">서준</span>',sec:'직원'},
+  {k:'hr',n:'정하람',d:'주무관 · 자치행정과',av:'<span class="av c6">하람</span>',sec:'직원'},
+  {k:'yh',n:'최영호',d:'팀장 · 문화체육과',av:'<span class="av c4">영호</span>',sec:'직원'},
+  {k:'sh',n:'윤성호',d:'자치행정과장',av:'<span class="av c2">성호</span>',sec:'직원'},
+  {k:'dh',n:'고대현',d:'주무관 · 농업기술센터',av:'<span class="av c1">대현</span>',sec:'직원'},
+  {k:'jw',n:'문지원',d:'주무관 · 기획감사실',av:'<span class="av c3">지원</span>',sec:'직원'},
+  {k:'mj',n:'오민재',d:'주무관 · 부서 미지정',av:'<span class="av c5">민재</span>',sec:'직원'}
+];
+function renderFwd(s){
+  let pick=['hb','yn'], list=T, q='', mark=null;
+  if(s==='fwdall'||s==='fwdwarn'||s==='fwddone') pick=['hb','yn','all'];
+  if(s==='fwdmax') pick=['hb','yn','cm','dy','yr','sj','hr','yh','sh','dh'];
+  if(s==='fwdsearch'){q='ㅊㅇ';list=T.filter(t=>t.k==='yn'||t.k==='yh');mark=2}
+  $('#fwdQ').value=q;
+  const full=pick.length>=10;
+  $('#tchips').innerHTML=pick.map(k=>{const t=T.find(x=>x.k===k);return `<span class="tchip${t.pub?' pub':''}">${t.av.replace('class="av','class="av xs')}${t.n}<button type="button" aria-label="${t.n} 빼기">${IC.x}</button></span>`}).join('')+`<span class="tcount${full?' full':''}">${pick.length}/10${full?' · 더 고를 수 없음':''}</span>`;
+  let sec='',h='';
+  list.forEach(t=>{
+    const sc=s==='fwdsearch'?'직원':t.sec;
+    if(sc!==sec){sec=sc;h+=`<div class="tsec">${sc}</div>`}
+    const on=pick.includes(t.k), dis=full&&!on;
+    const nm=mark?`<mark>${t.n.slice(0,mark)}</mark>${t.n.slice(mark)}`:t.n;
+    h+=`<div class="trow${dis?' dis':''}" role="option" aria-selected="${on}" ${dis?'aria-disabled="true"':''} tabindex="${dis?-1:0}">${t.av}<span><b>${nm}</b><small>${t.d}</small></span><input type="checkbox" class="cb" tabindex="-1" aria-hidden="true" ${on?'checked':''} ${dis?'disabled':''}></div>`;
+  });
+  if(s==='fwdsearch') h+=`<div class="tsec">대화방</div><div class="trow dis" style="opacity:1;cursor:default"><span></span><small style="color:var(--ink-3)">맞는 대화방이 없습니다</small></div>`;
+  $('#tlist').innerHTML=h;
+  $('#fwdLft').textContent=`${pick.length}곳 고름`;
+  $('#fwdGo').textContent=`${pick.length}곳에 전달`;
+  $('#fwdGo').dataset.go=pick.includes('all')&&s!=='fwdwarn'?'fwdwarn':'fwddone';
+}
+/* C2 목록 */
+const CMD=[{c:'/poll',t:'투표 만들기',ic:IC.cmd},{c:'/todo',t:'할 일 만들기',ic:IC.todo}];
+const MY=[{t:'회의 안내',b:'내일({날짜}) 오전 10시 2층 소회의실에서…'},{t:'자료 요청',b:'안녕하세요, {이름}입니다. 아래 자료를…'},{t:'출장 보고',b:'출장 다녀왔습니다. 결과는 첨부 보고서…'},{t:'감사 인사',b:'빠르게 챙겨 주셔서 감사합니다.'}];
+const ORG=[{t:'개인정보 안내문',b:'이 대화에는 개인정보가 포함될 수…'},{t:'보도자료 배포 안내',b:'보도자료는 배포 시각 전까지 외부…'}];
+function renderSlash(s){
+  const f=s==='slashfilter';
+  $('#msg').value=f?'/ㅎㅇ':'/';
+  let h='<div class="sl-list">', i=0;
+  const row=(ic,cls,title,sub,sel)=>`<button class="sl-row" role="option" aria-selected="${sel}">${`<span class="mi ${cls}">${ic}</span>`}<span><b>${title}</b><small>${sub}</small></span>${sel?'<kbd>Enter</kbd>':''}</button>`;
+  if(!f){h+='<div class="sl-sec">명령</div>';CMD.forEach(c=>{h+=row(c.ic,'cmd',`<code>${c.c}</code>${c.t}`,c.c==='/poll'?'항목을 골라 의견 모으기':'함께 체크하는 목록',i++===0)})}
+  const my=f?MY.filter(x=>x.t==='회의 안내'):MY;
+  h+=`<div class="sl-sec">내 상용구</div>`;
+  my.forEach(x=>{const t=f?`<mark>회의</mark> 안내`:x.t;h+=row(IC.snip,'',t,x.b,i++===0)});
+  if(!f){h+=`<div class="sl-sec">기관 공용</div>`;ORG.forEach(x=>{h+=row(IC.org,'org',x.t,x.b,false)})}
+  h+='</div><div class="sl-foot"><span>↑↓ 고르기 · Enter 넣기 · Esc 닫기</span><button type="button" class="txt-btn" data-go="snip">상용구 관리</button></div>';
+  $('#slash').innerHTML=h;
+}
+function go(s){
+  if(!s) s='base';
+  document.body.dataset.s=s;
+  document.querySelectorAll('.switcher [data-go]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===s));
+  if(s.startsWith('fwd')&&s!=='fwdmenu') renderFwd(s);
+  if(s.startsWith('slash')&&s!=='slashins') renderSlash(s);
+  if(s==='slashins') $('#msg').value='내일(2026-12-04) 오전 10시 2층 소회의실에서 홍보 회의가 있습니다. 자료는 오늘까지 올려 주세요.\n— 박지민';
+  else if(!s.startsWith('slash')) $('#msg').value='';
+  $('#msg').rows=s==='slashins'?3:1;
+  $('#exR7').setAttribute('aria-checked',s!=='exportcustom');
+  $('#exRc').setAttribute('aria-checked',s==='exportcustom');
+  $('#fmTxt').setAttribute('aria-checked',s!=='exportpdf');
+  $('#fmPdf').setAttribute('aria-checked',s==='exportpdf');
+  $('#plusBtn').setAttribute('aria-expanded',s==='plus');
+  document.querySelectorAll('.snip-it').forEach((b,i)=>b.setAttribute('aria-current',s==='snip-org'?i===4:i===0));
+  document.querySelector('.pin-btn').setAttribute('aria-expanded',s==='pins');
+  document.querySelector('.pin-btn .pin-full').style.display=s==='pinmax'?'inline':'none';
+  document.querySelector('.pin-btn .pin-free').style.display=s==='pinmax'?'none':'inline';
+  if(location.hash.split('~')[0].slice(1)!==s){const fl=location.hash.split('~').slice(1);history.replaceState(null,'','#'+[s,...fl].join('~'))}
+  syncFlags();
+}
+function syncFlags(){const d=document.documentElement.dataset;document.querySelectorAll('.switcher [data-flag]').forEach(x=>{const [k,v]=x.dataset.flag.split('=');x.setAttribute('aria-pressed',d[k]===v)})}
+function fromHash(){const [s,...fl]=location.hash.slice(1).split('~');document.documentElement.dataset.theme=fl.includes('dark')?'dark':'light';go(s)}
+/* 워터마크: 내보낸 사람 + 시각, 옅게 비스듬히 */
+(function(){const t='박지민 · 2026-12-03 14:05';const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><text x="150" y="110" text-anchor="middle" transform="rotate(-24 150 100)" font-family="Malgun Gothic,sans-serif" font-size="15" fill="rgba(27,37,48,0.08)">${t}</text></svg>`;$('#wm').style.backgroundImage=`url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`})();
+document.addEventListener('click',e=>{
+  const f=e.target.closest('[data-flag]');
+  if(f){const [k,v]=f.dataset.flag.split('=');document.documentElement.dataset[k]=v;const s=document.body.dataset.s;history.replaceState(null,'','#'+s+(v==='dark'?'~dark':''));syncFlags();return}
+  const b=e.target.closest('[data-go]');if(b){e.preventDefault();go(b.dataset.go);return}
+  const s=document.body.dataset.s;
+  if(['msgmenu','pinmax','fwdmenu','roommenu','roommenu-all','plus','pins'].includes(s)&&!e.target.closest('.menu,.pins-pop,.switcher')) go('base');
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.dataset.s!=='base')go(document.body.dataset.s==='fwdwarn'?'fwdall':'base')});
+addEventListener('hashchange',fromHash);
+fromHash();
+</script>
+</body>
+</html>

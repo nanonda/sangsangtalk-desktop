@@ -114,7 +114,8 @@ const state = {
 };
 
 const TURTLE = "/assets/turtle-front.png";
-const GENERAL_NAME = "general";
+/* K3: 전체 대화방의 화면 이름. Zulip 채널 이름(general)은 서버가 쓰고, 화면에는 이 이름만 보인다. */
+const GENERAL_NAME = "전체 대화방";
 const GROUP_TOPIC = "대화";
 const MAX_UPLOAD_MB = 100;
 const BLOCKED_EXT = new Set(["exe", "bat", "cmd", "ps1", "js", "vbs", "msi", "scr", "com", "jar"]);
@@ -137,6 +138,63 @@ let pendingHash = "";
 let groupsReloadTimer = 0;
 
 const $ = (selector) => document.querySelector(selector);
+
+/* ── K2 초성 검색(docs/p4-contract.md K2, 4-A QA·리뷰 → PM 결정). app.js와 admin.js에 같은 코드를 둔다(바꾸면 둘 다). ──
+ * matchKorean(name, query, others) → { hit, rank }
+ *   rank 0: 이름 첫 글자부터 맞음 / 1: 이름 어디서든 맞음 / 2: 그 밖의 필드(직위·부서 등, 그냥 포함)
+ * 규칙: 이름·검색어의 공백은 무시 · 초성은 그 글자의 초성과 비교 · 완성 글자는 같아야
+ *       · 마지막 글자: 받침이 없으면 초성·중성만, 받침이 있으면 "받침 일치" 또는 "이름 글자에 받침이 없고 그 받침이 다음 글자의 초성"
+ *         (조합 중 "홍기"·"홍긷" → 홍기동, "김"은 "기현"에 안 걸림) · 쌍자음 구분 · 영문은 대소문자 무시 */
+const CHOSEONG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+// 받침 번호(1~27) → 그 받침을 다음 글자로 넘길 때의 [남는 받침 번호, 넘어가는 초성]
+const JONG_SPLIT = { 1: [0, "ㄱ"], 2: [0, "ㄲ"], 3: [1, "ㅅ"], 4: [0, "ㄴ"], 5: [4, "ㅈ"], 6: [4, "ㅎ"], 7: [0, "ㄷ"], 8: [0, "ㄹ"],
+  9: [8, "ㄱ"], 10: [8, "ㅁ"], 11: [8, "ㅂ"], 12: [8, "ㅅ"], 13: [8, "ㅌ"], 14: [8, "ㅍ"], 15: [8, "ㅎ"], 16: [0, "ㅁ"], 17: [0, "ㅂ"],
+  18: [17, "ㅅ"], 19: [0, "ㅅ"], 20: [0, "ㅆ"], 21: [0, "ㅇ"], 22: [0, "ㅈ"], 23: [0, "ㅊ"], 24: [0, "ㅋ"], 25: [0, "ㅌ"], 26: [0, "ㅍ"], 27: [0, "ㅎ"] };
+
+function hangulParts(char) {
+  const code = char ? char.codePointAt(0) - 0xac00 : -1;
+  if (code < 0 || code > 11171) return null;
+  return { initial: CHOSEONG[Math.floor(code / 588)], medial: Math.floor((code % 588) / 28), final: code % 28 };
+}
+
+function charMatches(q, s, last, next) {
+  if (q === s) return true;
+  if (CHOSEONG.includes(q)) return hangulParts(s)?.initial === q;
+  const qp = hangulParts(q);
+  if (!qp || !last) return false;
+  const sp = hangulParts(s);
+  if (!sp || sp.initial !== qp.initial || sp.medial !== qp.medial) return false;
+  if (!qp.final || sp.final === qp.final) return true;
+  // 조합 중: 친 받침(의 뒷부분)이 다음 글자의 초성으로 넘어갈 수 있으면 맞는 것으로 본다.
+  const [rest, moved] = JONG_SPLIT[qp.final] || [];
+  return sp.final === rest && hangulParts(next)?.initial === moved;
+}
+
+function koreanIndex(name, query) {
+  const s = Array.from(name);
+  const q = Array.from(query);
+  for (let i = 0; i + q.length <= s.length; i += 1) {
+    if (q.every((char, j) => charMatches(char, s[i + j], j === q.length - 1, s[i + j + 1]))) return i;
+  }
+  return -1;
+}
+
+function matchKorean(name, query, others = []) {
+  const q = String(query || "").normalize("NFC").toLowerCase().replace(/\s+/g, "");
+  if (!q) return { hit: true, rank: 0 };
+  const n = String(name || "").normalize("NFC").toLowerCase().replace(/\s+/g, "");
+  const at = koreanIndex(n, q);
+  if (at >= 0) return { hit: true, rank: at === 0 ? 0 : 1 };
+  const plain = String(query || "").normalize("NFC").trim().toLowerCase();
+  if (others.some((text) => String(text || "").normalize("NFC").toLowerCase().includes(plain))) return { hit: true, rank: 2 };
+  return { hit: false, rank: 3 };
+}
+
+/* 같은 rank 안에서는 가나다순 */
+function byMatch(query, nameOf, othersOf = () => []) {
+  return (a, b) => matchKorean(nameOf(a), query, othersOf(a)).rank - matchKorean(nameOf(b), query, othersOf(b)).rank
+    || String(nameOf(a) || "").localeCompare(String(nameOf(b) || ""), "ko");
+}
 
 /* 로그인 아이디: 화면에는 @ 앞부분만 보인다(서버 계정은 아이디@도메인). */
 function loginIdOf(email) {
@@ -616,13 +674,19 @@ function wordsOf(query) {
   return String(query || "").trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
 }
 
+/* 키워드의 한글 판정 범위(서버 web/lib/keywords.mjs와 같다: 자모·호환 자모·옛한글 확장·음절) */
+const KEYWORD_HANGUL = /[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]/;
+
 /* 검색어를 <mark>로 감싸 붙인다(글자는 textContent로만). */
 function appendMarked(parent, text, words, className) {
   if (!words?.length || !text) {
     parent.append(text);
     return;
   }
-  const pattern = new RegExp(words.map(escapeRegExp).join("|"), "gi");
+  const pattern = className === "kwh"
+    ? new RegExp(words.map((word) => word.normalize("NFC")).map((word) => (KEYWORD_HANGUL.test(word) ? escapeRegExp(word) : `(?<![A-Za-z0-9])${escapeRegExp(word)}(?![A-Za-z0-9])`)).join("|"), "giu")
+    : new RegExp(words.map(escapeRegExp).join("|"), "gi");
+  if (className === "kwh") text = text.normalize("NFC");
   let last = 0;
   for (const match of text.matchAll(pattern)) {
     if (!match[0]) continue;
@@ -648,7 +712,7 @@ function richText(text, { mentionIds = [], words = [], markClass = "" } = {}) {
   for (const match of text.matchAll(pattern)) {
     if (match.index > last) appendMarked(frag, text.slice(last, match.index), words, markClass);
     const at = el("span", match[1] === meName ? "at me" : "at");
-    appendMarked(at, match[0], words, markClass);
+    appendMarked(at, match[0], markClass === "kwh" ? [] : words, markClass);
     frag.append(at);
     last = match.index + match[0].length;
   }
@@ -677,12 +741,21 @@ function marksFor(message) {
   }
   if (state.jump?.id === message.id && state.jump.words?.length) return { words: state.jump.words, markClass: "k1" };
   // N4: 서버가 키워드가 들었다고 표시한 메시지(alerted)는 내 키워드 목록으로 강조한다.
-  if (message.alerted && keywordState.list.length) return { words: keywordState.list, markClass: "kwh" };
+  // N4·K1: 서버가 계산한 걸린 키워드(alertedWords)를 강조한다.
+  const alertedWords = Array.isArray(message.alertedWords) ? message.alertedWords.filter((word) => typeof word === "string" && word) : [];
+  if (message.alerted && alertedWords.length) return { words: alertedWords, markClass: "kwh" };
   return { words: [], markClass: "" };
 }
 
 function editSecondsLeft(message) {
   return EDIT_LIMIT_SEC - (Date.now() / 1000 - message.timestamp);
+}
+
+/* K3: Zulip이 만드는 기본 영어 주제는 "일반"으로 보인다(주제 이름 자체는 바꾸지 않는다). */
+const DEFAULT_TOPICS = new Set(["general chat", "(no topic)", "channel events", "stream events"]);
+function topicLabel(topic) {
+  const text = String(topic || "").trim();
+  return !text || DEFAULT_TOPICS.has(text.toLowerCase()) ? "일반" : text;
 }
 
 function messageRow(message, { mine, grouped, who, kindLabel }) {
@@ -876,9 +949,10 @@ function renderLog() {
       log.append(dayDivider(message.timestamp));
       lastDay = day;
     }
-    if (showTopics && message.topic !== lastTopic) {
-      log.append(el("p", "sys", message.topic ? `주제 · ${message.topic}` : "주제 없음"));
-      lastTopic = message.topic;
+    const shownTopic = topicLabel(message.topic);
+    if (showTopics && shownTopic !== lastTopic) {
+      log.append(el("p", "sys", `주제 · ${shownTopic}`));
+      lastTopic = shownTopic;
     }
     log.append(rowAt(index));
   });
@@ -892,7 +966,8 @@ function groupedAt(index) {
   const previous = state.messages[index - 1];
   if (!message || !previous) return false;
   if (dayKey(previous.timestamp) !== dayKey(message.timestamp)) return false;
-  if (state.view === "general" && previous.topic !== message.topic) return false;
+  // 주제 구분선과 같이 화면 이름으로 비교한다(""와 "general chat"은 같은 "일반").
+  if (state.view === "general" && topicLabel(previous.topic) !== topicLabel(message.topic)) return false;
   // 나를 멘션한 메시지는 이름 줄에 "나를 멘션"을 보이도록 묶지 않는다.
   if (message.mentionedMe && !message.recalled && message.senderId !== state.me?.userId) return false;
   return previous.senderId === message.senderId && message.timestamp - previous.timestamp < 300;
@@ -1135,10 +1210,13 @@ async function loadTalkPreviews() {
   if (generation === state.previewGeneration) renderList();
 }
 
-function matchesQuery(...texts) {
-  const query = state.query.trim().toLowerCase();
-  if (!query) return true;
-  return texts.some((text) => (text || "").toLowerCase().includes(query));
+/* 목록 찾기(K2): 첫 값은 이름(초성·글자별 판정), 나머지는 그냥 포함 여부를 본다. */
+function matchesQuery(name, ...others) {
+  return matchKorean(name, state.query, others).hit;
+}
+
+function queryRank(name, ...others) {
+  return state.query.trim() ? matchKorean(name, state.query, others).rank : 0;
 }
 
 function roomButton({ avatarNode, name, sub, num, tag, status, preview, unix, unread, mention, muted, current, onClick, label, title, urgent = false }) {
@@ -1222,18 +1300,20 @@ function renderTalk() {
 
   const filter = state.talkFilter;
   const showGeneral = (filter === "all" || filter === "group" || (filter === "unread" && state.generalUnread > 0))
-    && matchesQuery(GENERAL_NAME, "전체", "채널");
+    && matchesQuery(GENERAL_NAME, "모든 직원", "general", "채널");
   const byName = state.prefs?.chat?.roomSort === "name";
   const allGroups = filter === "dm" ? [] : state.groups
     .filter((group) => filter !== "unread" || groupUnread(group.groupId) > 0)
     .filter((group) => matchesQuery(group.name, groupMemberNames(group), group.dept ? "부서" : ""))
-    .sort((a, b) => (byName ? 0 : (latestGroup(b.groupId)?.id || 0) - (latestGroup(a.groupId)?.id || 0)) || (a.name || "").localeCompare(b.name || "", "ko"));
+    .sort((a, b) => queryRank(a.name, groupMemberNames(a)) - queryRank(b.name, groupMemberNames(b))
+      || (byName ? 0 : (latestGroup(b.groupId)?.id || 0) - (latestGroup(a.groupId)?.id || 0)) || (a.name || "").localeCompare(b.name || "", "ko"));
   const depts = allGroups.filter((group) => group.dept);
   const groups = allGroups.filter((group) => !group.dept);
   const people = filter === "group" ? [] : state.people
     .filter((person) => filter !== "unread" || unreadCount(person.userId) > 0)
     .filter((person) => matchesQuery(person.fullName, personTitle(person)))
-    .sort((a, b) => (byName ? 0 : (latestDm(b.userId)?.timestamp || 0) - (latestDm(a.userId)?.timestamp || 0)) || a.fullName.localeCompare(b.fullName, "ko"));
+    .sort((a, b) => queryRank(a.fullName, personTitle(a)) - queryRank(b.fullName, personTitle(b))
+      || (byName ? 0 : (latestDm(b.userId)?.timestamp || 0) - (latestDm(a.userId)?.timestamp || 0)) || a.fullName.localeCompare(b.fullName, "ko"));
 
   state.search.roomCount = (showGeneral ? 1 : 0) + allGroups.length + people.length;
   if (!showGeneral && allGroups.length === 0 && people.length === 0) {
@@ -1255,14 +1335,14 @@ function renderTalk() {
       build: () => roomButton({
         avatarNode: groupAvatar(),
         name: GENERAL_NAME,
-        sub: "전체 채널",
+        sub: "모든 직원",
         preview: last ? `${last.senderName}: ${previewText(last)}` : "모든 구성원이 함께 쓰는 채널",
         unix: last?.timestamp,
         unread: state.generalUnread,
         mention: state.generalMention,
         urgent: Boolean(last?.urgent && last.senderId !== state.me?.userId),
         muted: isMuted("general"),
-        title: isMuted("general") ? "전체 채널 · 알림 꺼짐" : "",
+        title: isMuted("general") ? `${GENERAL_NAME} · 알림 꺼짐` : "",
         current: state.view === "general",
         onClick: () => setView("general"),
       }),
@@ -1410,12 +1490,13 @@ function renderStaff() {
     list.append(loadingState("직원 목록을 불러오는 중…"));
     return;
   }
-  const people = state.people.filter((person) => matchesQuery(person.fullName, personTitle(person)));
+  const people = state.people.filter((person) => matchesQuery(person.fullName, personTitle(person)))
+    .sort((a, b) => queryRank(a.fullName, personTitle(a)) - queryRank(b.fullName, personTitle(b)));
   if (people.length === 0) {
     list.append(emptyState(state.people.length ? "검색 결과가 없습니다" : "다른 구성원이 없습니다"));
     return;
   }
-  list.append(el("div", "sec", `전체 직원 ${state.people.length}명`));
+  list.append(el("div", "sec", state.query.trim() ? `검색 결과 ${people.length}명` : `전체 직원 ${state.people.length}명`));
   for (const person of people) {
     const status = presenceOf(person.userId);
     const label = status ? PRESENCE[status].label : "";
@@ -2284,7 +2365,7 @@ function updateHead() {
     node = group.dept ? deptAvatar() : groupAvatar();
   } else if (view === "general") {
     name = GENERAL_NAME;
-    sub = `전체 채널 · ${state.people.length + 1}명`;
+    sub = `모든 직원 · ${state.people.length + 1}명`;
     node = groupAvatar();
   } else if (view === "notes" && state.selectedNotePeer) {
     name = state.selectedNotePeer.fullName;
@@ -2336,7 +2417,7 @@ function updateChrome() {
   $("#thread-empty-text").textContent = view === "notes"
     ? "왼쪽에서 쪽지를 선택하세요."
     : view === "home" ? "직원을 눌러 대화나 쪽지를 시작하세요." : "왼쪽에서 대화를 선택하세요.";
-  $("#log").setAttribute("aria-label", view === "general" ? "general 채널 메시지" : view === "group" ? "그룹 대화" : "대화");
+  $("#log").setAttribute("aria-label", view === "general" ? `${GENERAL_NAME} 메시지` : view === "group" ? "그룹 대화" : "대화");
 
   const input = $("#composer-input");
   if (input) {
@@ -3142,8 +3223,13 @@ function pickRow({ person, checked, disabled, tag }) {
   row.append(box, personAvatar(person, { small: true }), text);
   if (tag) row.append(el("span", "tag", tag));
   else {
+    // 상태 칩이 여러 개여도 4열 격자의 한 칸에 들어가게 묶는다.
     const status = statusChips(person.userId);
-    if (status) row.append(status);
+    if (status) {
+      const cell = el("span", "pstat");
+      cell.append(status);
+      row.append(cell);
+    }
   }
   if (!disabled) {
     box.addEventListener("change", () => {
@@ -3158,11 +3244,11 @@ function pickRow({ person, checked, disabled, tag }) {
 function renderGroupPicker() {
   const dialog = state.groupDialog;
   const list = $("#group-pick");
-  const query = $("#group-search").value.trim().toLowerCase();
+  const query = $("#group-search").value.trim();
   const members = new Set(dialog.mode === "invite" ? state.selectedGroup?.memberIds || [] : []);
-  const matches = (person) => !query || [person.fullName, person.title || ""].some((text) => text.toLowerCase().includes(query));
+  const matches = (person) => matchKorean(person.fullName, query, [person.title || ""]).hit;
   list.replaceChildren();
-  if (state.me && dialog.mode === "create" && (!query || (state.me.fullName || "").toLowerCase().includes(query))) {
+  if (state.me && dialog.mode === "create" && matchKorean(state.me.fullName || "", query).hit) {
     list.append(pickRow({ person: { ...state.me, fullName: state.me.fullName || "나" }, checked: true, disabled: true, tag: "나" }));
   }
   const depts = new Map();
@@ -3173,7 +3259,7 @@ function renderGroupPicker() {
   }
   const names = [...depts.keys()].sort((a, b) => (a === "기타") - (b === "기타") || a.localeCompare(b, "ko"));
   for (const dept of names) {
-    const people = depts.get(dept).sort((a, b) => a.fullName.localeCompare(b.fullName, "ko"));
+    const people = depts.get(dept).sort(byMatch(query, (person) => person.fullName, (person) => [person.title || ""]));
     const head = el("div", "dept");
     head.append(el("span", "", dept), el("span", "", `${people.length}명`));
     list.append(head);
@@ -4017,6 +4103,23 @@ function renderSearchChrome() {
 }
 
 /* 받침이 있으면 "과", 없으면 "와" */
+/* 받침 판정(조사 고르기). 한글은 글자로, 영문·숫자는 읽는 소리로(API→"아이", L·M·N·R은 받침, 1·3·6·7·8·0은 받침). */
+function hasFinalSound(word) {
+  const chars = Array.from(String(word || "").trim());
+  const last = chars[chars.length - 1] || "";
+  const code = last.codePointAt(0) || 0;
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 !== 0;
+  if (/[0-9]/.test(last)) return "013678".includes(last);
+  if (/[a-z]/i.test(last)) return "lmnr".includes(last.toLowerCase());
+  return false;
+}
+function objectParticle(word) {
+  return hasFinalSound(word) ? "을" : "를";
+}
+function subjectParticle(word) {
+  return hasFinalSound(word) ? "이" : "가";
+}
+
 function particleOf(word) {
   const last = word.charCodeAt(word.length - 1);
   if (last >= 0xac00 && last <= 0xd7a3) return (last - 0xac00) % 28 ? "과" : "와";
@@ -4032,7 +4135,7 @@ function roomNameOf(message) {
     if (!group) return "그룹";
     return group.dept ? `${group.name} · 부서` : group.name || "그룹";
   }
-  return "전체 채널";
+  return GENERAL_NAME;
 }
 
 /* 검색어가 뒤쪽에 있으면 앞부분을 잘라 두 줄 안에 보이게 한다. */
@@ -4639,12 +4742,10 @@ function updateMentionPop() {
   }
   const query = match[2].toLowerCase();
   mention.start = caret - match[2].length - 1;
-  const people = mentionCandidates().filter((person) => !query
-    || person.fullName.toLowerCase().includes(query)
-    || personTitle(person).toLowerCase().includes(query));
-  people.sort((a, b) => Number(!a.fullName.toLowerCase().startsWith(query)) - Number(!b.fullName.toLowerCase().startsWith(query))
-    || a.fullName.localeCompare(b.fullName, "ko"));
-  if (state.view === "general") {
+  // K2: 초성·글자별 찾기. 이름 시작 → 초성 → 직위·부서 순, 같은 단계는 가나다순.
+  const people = mentionCandidates().filter((person) => matchKorean(person.fullName, query, [personTitle(person)]).hit);
+  people.sort(byMatch(query, (person) => person.fullName, (person) => [personTitle(person)]));
+  if (state.view === "general" && !query) {
     people.sort((a, b) => (splitTitle(a).dept || "").localeCompare(splitTitle(b).dept || "", "ko"));
   }
   mention.items = people.slice(0, state.view === "general" ? 30 : 8);
@@ -5129,6 +5230,7 @@ function normalizePrefs(data) {
     chat: {
       enterSends: flag(chat.enterSends, true),
       autoShowImages: flag(chat.autoShowImages, true),
+      spellcheck: flag(chat.spellcheck, true), // K3
       roomSort: pick(chat.roomSort, ["recent", "name"], "recent"),
     },
     presence: { awayMinutes: [5, 10, 15, 30, 60].includes(data?.presence?.awayMinutes) ? data.presence.awayMinutes : 10 },
@@ -5140,6 +5242,10 @@ function normalizePrefs(data) {
 /* 설정 값을 화면 전체에 적용한다(P2 화면, P3 보내기 키 안내, P4 자동 잠금). */
 function applyPrefs() {
   applyDisplay(state.prefs.display);
+  const spell = state.prefs?.chat?.spellcheck !== false;
+  for (const input of document.querySelectorAll("#composer-input, #note-thread-input, #note-input, #widget-q, #widget-items input[type=text], #widget-items input:not([type])")) {
+    input.spellcheck = spell;
+  }
   renderSendHints();
   if (state.me && !state.locked) startLockWatch();
 }
@@ -5227,6 +5333,8 @@ function openSettings(tab = settingsTab, { returnFocus = document.activeElement 
   settingsReturnFocus = returnFocus instanceof HTMLElement ? returnFocus : null;
   setSaved("");
   setPicError("");
+  $("#set-kw-input").value = "";
+  setKeywordError("");
   $("#set-snooze-custom").hidden = true;
   resetSettingsPassword();
   const dialog = $("#settings");
@@ -5336,7 +5444,7 @@ function mutedRoom(key) {
     const node = el("span", "av notice");
     node.setAttribute("aria-hidden", "true");
     node.append(iconUse("ico-notice"));
-    return { name: GENERAL_NAME, sub: "전체 대화방", avatar: node };
+    return { name: GENERAL_NAME, sub: "모든 직원", avatar: node };
   }
   const [kind, id] = key.split(":");
   if (kind === "dm") {
@@ -5538,11 +5646,16 @@ function renderChatSettings() {
   const chat = state.prefs.chat;
   for (const input of document.querySelectorAll('#set-enter input[name="set-enter"]')) input.checked = (input.value === "enter") === chat.enterSends;
   $("#set-autoimg").setAttribute("aria-checked", String(chat.autoShowImages));
+  $("#set-spell").setAttribute("aria-checked", String(chat.spellcheck !== false));
 }
 
 $("#set-enter").addEventListener("change", (event) => {
   const enter = event.target.value === "enter";
   saveSettings({ chat: { enterSends: enter } }, enter ? "Enter로 보냅니다." : "Ctrl+Enter로 보냅니다.");
+});
+$("#set-spell").addEventListener("click", () => {
+  const next = state.prefs.chat.spellcheck === false;
+  saveSettings({ chat: { spellcheck: next } }, next ? "맞춤법 검사를 켰습니다." : "맞춤법 검사를 껐습니다.");
 });
 $("#set-autoimg").addEventListener("click", () => {
   const next = !state.prefs.chat.autoShowImages;
@@ -6179,7 +6292,7 @@ $("#set-weekends").addEventListener("change", (event) => {
 
 /* ── N4 키워드 알림. API가 없으면(아직 목업 전) 이 묶음을 숨긴다. ── */
 
-const KEYWORD_MAX = 20;
+const KEYWORD_MAX = 10; // P4 K1
 const keywordState = { list: [], available: false, busy: false, gen: 0, drawn: "" };
 
 async function loadKeywords() {
@@ -6223,7 +6336,7 @@ function renderKeywords() {
   $("#set-kw-count").textContent = `${keywordState.list.length}/${KEYWORD_MAX}`;
   $("#set-kw-input").disabled = full || keywordState.busy;
   $("#set-kw-add").disabled = full || keywordState.busy;
-  $("#set-kw-input").placeholder = full ? "키워드는 20개까지 둘 수 있습니다" : "키워드 입력 (2~30자)";
+  $("#set-kw-input").placeholder = full ? `${KEYWORD_MAX}개를 모두 등록했습니다` : "키워드 입력 (2~30자)";
 }
 
 function setKeywordError(text) {
@@ -6263,12 +6376,13 @@ $("#set-kw-form").addEventListener("submit", async (event) => {
     input.focus();
     return;
   }
-  if (keywordState.list.includes(word)) {
-    input.value = "";
-    setKeywordError("");
+  // 대소문자만 다른 것도 같은 키워드로 본다(서버는 200으로 그대로 둔다).
+  if (keywordState.list.some((have) => have.normalize("NFC").toLowerCase() === word.normalize("NFC").toLowerCase())) {
+    setKeywordError("이미 등록된 키워드입니다.");
+    input.focus();
     return;
   }
-  const ok = await changeKeywords(() => api("POST", "/api/keywords", { keyword: word }), `키워드 "${word}"를 추가했습니다.`);
+  const ok = await changeKeywords(() => api("POST", "/api/keywords", { keyword: word }), `키워드 "${word}"${objectParticle(word)} 추가했습니다.`);
   if (ok) {
     input.value = "";
     if (!input.disabled) input.focus();
@@ -6276,7 +6390,7 @@ $("#set-kw-form").addEventListener("submit", async (event) => {
 });
 
 function removeKeyword(word) {
-  changeKeywords(() => api("DELETE", `/api/keywords?keyword=${encodeURIComponent(word)}`), `키워드 "${word}"를 뺐습니다.`)
+  changeKeywords(() => api("DELETE", `/api/keywords?keyword=${encodeURIComponent(word)}`), `키워드 "${word}"${objectParticle(word)} 뺐습니다.`)
     .then(() => $("#set-kw-input").focus());
 }
 
@@ -6761,7 +6875,7 @@ function activityItem(item) {
   if (kind === "keyword") {
     line.append("키워드가 들어간 메시지");
     if (item.keyword) {
-      line.replaceChildren("키워드 ", el("b", "", item.keyword), "이 들어간 메시지");
+      line.replaceChildren("키워드 ", el("b", "", item.keyword), `${subjectParticle(item.keyword)} 들어간 메시지`);
     }
   } else {
     line.append(el("b", "", name), ` ${KIND_LINES[kind] || "님의 새 알림"}`);
@@ -8440,6 +8554,7 @@ function addWidgetRow(value = "", focus = false) {
   if (widgetRows().length >= def.max) return null;
   const row = el("div", "optrow");
   const input = document.createElement("input");
+  input.spellcheck = state.prefs?.chat?.spellcheck !== false;
   input.maxLength = 100;
   input.autocomplete = "off";
   input.placeholder = def.placeholder;

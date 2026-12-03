@@ -15,7 +15,7 @@ export const POLICY_LOCKED = "기관 정책으로 고정된 설정입니다.";
 const SECTIONS = {
   notify: { preview: "full", sound: "default", flash: true, snoozeUntil: null, replyBypassMute: true },
   display: { theme: "light", fontSize: "normal", density: "comfortable" },
-  chat: { enterSends: true, autoShowImages: true, roomSort: "recent" },
+  chat: { enterSends: true, autoShowImages: true, roomSort: "recent", spellcheck: true },
   presence: { awayMinutes: 10 },
   lock: { minutes: null },
 };
@@ -35,7 +35,7 @@ const FIELDS = {
     fontSize: oneOf("small", "normal", "large"),
     density: oneOf("comfortable", "compact"),
   },
-  chat: { enterSends: bool, autoShowImages: bool, roomSort: oneOf("recent", "name") },
+  chat: { enterSends: bool, autoShowImages: bool, roomSort: oneOf("recent", "name"), spellcheck: bool }, // P4 K3 spellcheck
   presence: { awayMinutes: oneOf(...AWAY_MINUTES) },
   lock: { minutes: (value) => value === null || (Number.isInteger(value) && value >= 0 && value <= 1440) },
 };
@@ -145,7 +145,7 @@ export function applyPrefsPatch(record, body, { adminLockMinutes, policy = {}, n
 }
 
 // ---- N4 keywords (Zulip alert words) ----
-export const KEYWORD_MAX = 20;
+export const KEYWORD_MAX = 10; // P4 K1 (was 20)
 export function cleanKeyword(value) {
   const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
   return text.length >= 2 && text.length <= 30 ? text : "";

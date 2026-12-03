@@ -1141,7 +1141,8 @@ fn reveal_in_explorer(path: &Path) {
 fn reveal_in_explorer(_path: &Path) {}
 
 // ---------------------------------------------------------------------------
-// Downloads: only /api/files/ on the app origin. Once a handler accepts, WebView2
+// Downloads: only /api/files/ and /api/export/ on the app origin (see
+// `download_allowed`). Once a handler accepts, WebView2
 // suppresses its own download UI, so the file is saved to the default (Downloads)
 // path under a free name and a toast reports the result.
 
@@ -1150,7 +1151,7 @@ fn handle_download(webview: Webview, event: DownloadEvent<'_>) -> bool {
     let shell = app.state::<Shell>();
     match event {
         DownloadEvent::Requested { url, destination } => {
-            if !(is_app_url(&url) && url.path().starts_with("/api/files/")) {
+            if !download_allowed(&url) {
                 return false;
             }
             if !destination.is_absolute() || destination.file_name().is_none() {
@@ -1208,6 +1209,13 @@ fn handle_download(webview: Webview, event: DownloadEvent<'_>) -> bool {
         }
         _ => false,
     }
+}
+
+/// Download paths the app serves: attachments (`/api/files/...`) and chat exports
+/// (`/api/export/<token>`), on the app origin only.
+fn download_allowed(url: &Url) -> bool {
+    const PREFIXES: [&str; 2] = ["/api/files/", "/api/export/"];
+    is_app_url(url) && PREFIXES.iter().any(|prefix| url.path().starts_with(prefix))
 }
 
 /// `name.ext`, then `name (1).ext`, `name (2).ext`, ... until the path neither exists
@@ -1575,6 +1583,20 @@ struct TrayItems {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn download_paths() {
+        let allowed = |url: &str| download_allowed(&Url::parse(url).unwrap());
+        assert!(allowed(&format!(
+            "{APP_URL}api/files/user_uploads/2/ab/x/a.pdf"
+        )));
+        assert!(allowed(&format!("{APP_URL}api/export/abc123")));
+        assert!(!allowed(&format!("{APP_URL}api/exports/abc")));
+        assert!(!allowed(&format!("{APP_URL}api/export")));
+        assert!(!allowed(&format!("{APP_URL}api/messages")));
+        assert!(!allowed("https://other.example/api/export/abc"));
+        assert!(!allowed("http://127.0.0.1:43124/api/export/abc"));
+    }
 
     #[test]
     fn targets() {

@@ -1510,3 +1510,18 @@ kbd.k { display: inline-block; min-width: 22px; height: 22px; padding: 0 6px; bo
 
 /* 알림 센터: 지금은 그 방 공지가 아닌 항목 */
 .past-tag { display: inline-block; height: 18px; padding: 0 6px; margin-left: 4px; border-radius: 5px; background: var(--bg); color: var(--ink-3); font-size: 11px; font-weight: 700; line-height: 18px; vertical-align: 1px; }
+
+/* 4-A QA: 좁은 폭 머리글 — 제목 한 줄, 보조 줄 말줄임, 상태는 줄바꿈 없음 */
+.chat-head .identity { flex: 1 1 auto; min-width: 0; }
+.chat-head .identity h1 { min-width: 0; }
+.chat-head p { min-width: 0; white-space: nowrap; overflow: hidden; }
+.chat-head .live { flex: none; white-space: nowrap; }
+#channel-kicker { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-head .head-actions { flex: none; }
+
+.person .pstat { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; min-width: 0; }
+@media (max-width: 480px) {
+  /* 좁은 폭: 제목이 한 줄로 보이게 대화방 그림을 빼고 여백을 줄인다 */
+  .chat-head { padding: 0 12px; gap: 8px; }
+  .chat-head #chat-avatar { display: none; }
+}

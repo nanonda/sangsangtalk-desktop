@@ -57,6 +57,17 @@ export function displayText(body) {
   return String(body || "").replace(MENTION, (_, _silent, name) => `@${name.trim()}`);
 }
 
+// P4 K1: the text keywords are matched against — the body only (no reply quote, urgent marker or file lines)
+// with mention syntax taken out, so a person's name in "@**이름|5**" never counts as a keyword.
+// Quoted blocks the user wrote (```quote … ```) and group mentions (@*홍보팀*) are left out too.
+export function keywordText(raw) {
+  return String(splitRaw(raw).body || "")
+    .replace(/(`{3,}|~{3,})quote\n[\s\S]*?\n\1[ \t]*(?:\n|$)/g, " ")
+    .replace(MENTION, " ")
+    .replace(/@_?\*[^*\n]+\*/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
 // Ids of people mentioned with notification (silent mentions and wildcards are not listed).
 export function mentionIds(body) {
   const ids = [];
